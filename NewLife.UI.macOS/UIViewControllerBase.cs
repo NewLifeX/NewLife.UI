@@ -83,13 +83,8 @@ public class UIViewControllerBase : UIViewController
 
     private static UIImage? ToImage(ImageFrame frame)
     {
-        var pixels = frame.ToArray();
-
         // 帧是 BGRA，CoreGraphics 按 RGBA 解读，先交换红蓝通道
-        for (var i = 0; i + 3 < pixels.Length; i += 4)
-        {
-            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-        }
+        var pixels = Rendering.UiPixelConvert.SwapRedBlue(frame.ToArray());
 
         using var data = NSData.FromArray(pixels);
         using var provider = new CGDataProvider(data);
