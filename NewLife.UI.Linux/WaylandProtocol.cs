@@ -85,7 +85,9 @@ internal static unsafe class WaylandProtocol
     private static IntPtr BuildRegistry() => Build("wl_registry", 1,
     [
         // bind 的 new_id 槽位留空：由库按运行期参数创建，构建期引用自身会形成递归
-        new("bind", "usun", [], null),
+        // bind 的 types 槽位只需非空即可触发代理创建；实际类型由运行期参数决定，
+        // 因此这里放一个"未命名接口"占位，避免库把新代理误标成某个具体类型
+        new("bind", "usun", [], [IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, InterfacePlaceholder]),
     ],
     [
         new("global", "usu", []),
@@ -202,6 +204,36 @@ internal static unsafe class WaylandProtocol
 
     private static readonly List<IntPtr> _allocated = [];
 
+    private static IntPtr _placeholder;
+
+    /// <summary>占位描述符：只用于让库执行 new_id 的代理创建，名称刻意留空</summary>
+    private static IntPtr InterfacePlaceholder
+    {
+        get
+        {
+            if (_placeholder == IntPtr.Zero) _placeholder = Build("placeholder", 1, [], []);
+
+            return _placeholder;
+        }
+    }
+
+    /// <summary>wl_interface 自身的描述符，供 bind 的 types 槽位占位</summary>
+    private static IntPtr _interfaceDescriptor;
+
+    private static IntPtr WaylandInterfaceDescriptor
+    {
+        get
+        {
+            if (_interfaceDescriptor == IntPtr.Zero)
+            {
+                // 名字与版本只用于诊断输出，结构布局与真实描述符一致
+                _interfaceDescriptor = Build("wl_interface", 1, [], []);
+            }
+
+            return _interfaceDescriptor;
+        }
+    }
+
     /// <summary>构建 wl_interface 描述符。内存在进程内长期持有，不释放</summary>
     private static IntPtr Build(String name, Int32 version, MessageSource[] requests, MessageSource[] events)
     {
@@ -240,7 +272,7 @@ internal static unsafe class WaylandProtocol
     /// 其余槽位留空。下标必须与签名里的参数位置严格一致，否则库会读错对象</summary>
     private static IntPtr BuildTypes(String signature, IntPtr[] interfaces, IntPtr[]? newIdTypes = null)
     {
-        if (interfaces.Length == 0) return IntPtr.Zero;
+        if (interfaces.Length == 0 && (newIdTypes == null || newIdTypes.Length == 0)) return IntPtr.Zero;
 
         var count = CountArgs(signature);
         if (count <= 0) return IntPtr.Zero;

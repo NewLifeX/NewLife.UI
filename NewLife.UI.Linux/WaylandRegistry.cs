@@ -40,6 +40,7 @@ public static class WaylandRegistry
         // wl_registry_listener 的 global 回调：(data, registry, name, interface*, version)
         var globals = WaylandNative.EnumerateGlobalsDetailed(registry, display);
 
+
         foreach (var item in globals)
         {
             if (interfaceNames.Length > 0 && !interfaceNames.Contains(item.Key)) continue;

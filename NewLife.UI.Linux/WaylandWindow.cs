@@ -83,22 +83,13 @@ public sealed class WaylandWindow : IDisposable
         if (!globals.TryGetValue("wl_shm", out var shmGlobal)) return false;
         if (!globals.TryGetValue("xdg_wm_base", out var wmBaseGlobal)) return false;
 
-        // 注册表绑定：wl_compositor / wl_shm 由 libwayland 导出描述符，xdg_wm_base 用自建描述符
+        // 注册表绑定：三个接口都由自建元数据描述，版本取合成器广播值与客户端支持值的较小者
         _compositor = WaylandNative.Bind(_registry, compositorGlobal.Name, "wl_compositor", Math.Min(compositorGlobal.Version, 4));
-
         _shm = WaylandNative.Bind(_registry, shmGlobal.Name, "wl_shm", Math.Min(shmGlobal.Version, 1));
-
         _wmBase = WaylandNative.Bind(_registry, wmBaseGlobal.Name, "xdg_wm_base", Math.Min(wmBaseGlobal.Version, ShellVersion));
-
         if (_compositor == IntPtr.Zero || _shm == IntPtr.Zero || _wmBase == IntPtr.Zero) return false;
 
-        // 注册表代理在用完后仍可能收到 late global 事件，先挂一个空监听器，避免库按空 types 解析出错
-        WaylandNative.SetListener(_registry, WaylandNative.ListenerKind.RegistryGlobal);
-
-
-
         WaylandNative.SetListener(_wmBase, WaylandNative.ListenerKind.WmBasePing);
-        WaylandNative.Roundtrip(_display);
 
         _surface = WaylandNative.CreateSurface(_compositor);
         if (_surface == IntPtr.Zero) return false;
@@ -146,7 +137,6 @@ public sealed class WaylandWindow : IDisposable
         WaylandNative.DamageBuffer(_surface, 0, 0, frame.Width, frame.Height);
         WaylandNative.AttachBuffer(_surface, _buffer, 0, 0);
         WaylandNative.CommitSurface(_surface);
-        WaylandNative.Roundtrip(_display);
         return true;
     }
 

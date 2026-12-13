@@ -203,7 +203,8 @@ public static unsafe class WaylandNative
                 Set(args, 1, nameBytes.ToInt64());
                 Set(args, 2, version);
                 Set(args, 3, iface.ToInt64());
-                return MarshalArray(registry, 0, wlRegistry, version, 0, args);
+                var proxy = MarshalArray(registry, 0, wlRegistry, version, 0, args);
+                return proxy;
             }
             finally
             {
