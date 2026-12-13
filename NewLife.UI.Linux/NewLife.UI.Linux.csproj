@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Linux 平台包：按显示服务器拆 X11 与 Wayland 两套实现，对使用者只暴露 NewLife.UI.Linux -->
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <AssemblyTitle>NewLife UI Linux</AssemblyTitle>
+    <Description>Linux platform back-end for NewLife.UI: display-server detection, window creation and presentation over X11 and Wayland. 新生命界面框架 Linux 平台后端。</Description>
+    <PackageId>NewLife.UI.Linux</PackageId>
+    <PackageDescription>Linux platform back-end for NewLife.UI: display-server detection, window creation and presentation over X11 and Wayland. 新生命界面框架 Linux 平台后端。</PackageDescription>
+    <PackageTags>UI;Linux;X11;Wayland;界面;窗口;信创;新生命团队;NewLife;$(AssemblyName)</PackageTags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj" />
+  </ItemGroup>
+
+</Project>

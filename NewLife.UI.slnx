@@ -8,4 +8,14 @@
     <File Path=".github/workflows/test.yml" />
     <File Path="README.md" />
   </Folder>
+  <Project Path="NewLife.UI/NewLife.UI.csproj" />
+  <Project Path="NewLife.UI.Desktop/NewLife.UI.Desktop.csproj" />
+  <Project Path="NewLife.UI.Windows/NewLife.UI.Windows.csproj" />
+  <Project Path="NewLife.UI.Linux/NewLife.UI.Linux.csproj" />
+  <Project Path="NewLife.UI.macOS/NewLife.UI.macOS.csproj" />
+  <Project Path="NewLife.UI.Android/NewLife.UI.Android.csproj" />
+  <Project Path="NewLife.UI.iOS/NewLife.UI.iOS.csproj" />
+  <Project Path="XUnitTest/XUnitTest.csproj" />
+  <Project Path="Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj" />
+  <Project Path="Samples/UiDemo/UiDemo.csproj" />
 </Solution>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Windows 平台包：窗口用 User32，呈现用 GDI / Direct2D，文字度量用 DirectWrite -->
+    <TargetFrameworks>net8.0-windows;net10.0-windows</TargetFrameworks>
+    <AssemblyTitle>NewLife UI Windows</AssemblyTitle>
+    <Description>Windows platform back-end for NewLife.UI: window creation, message loop, input collection and GDI presentation. 新生命界面框架 Windows 平台后端。</Description>
+    <PackageId>NewLife.UI.Windows</PackageId>
+    <PackageDescription>Windows platform back-end for NewLife.UI: window creation, message loop, input collection and GDI presentation. 新生命界面框架 Windows 平台后端。</PackageDescription>
+    <PackageTags>UI;Windows;Win32;界面;窗口;新生命团队;NewLife;$(AssemblyName)</PackageTags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 元包：只引用主包与当前桌面后端，不写代码；用户装一个包即可开始 -->
+    <TargetFrameworks>net8.0;net8.0-windows;net10.0;net10.0-windows</TargetFrameworks>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>false</SuppressDependenciesWhenPacking>
+    <AssemblyTitle>NewLife UI Desktop</AssemblyTitle>
+    <Description>Meta-package that pulls in NewLife.UI and the desktop platform back-end for the current target. 桌面元包：聚合界面主包与当前桌面平台后端。</Description>
+    <PackageId>NewLife.UI.Desktop</PackageId>
+    <PackageDescription>Meta-package that pulls in NewLife.UI and the desktop platform back-end for the current target. 桌面元包：聚合界面主包与当前桌面平台后端。</PackageDescription>
+    <PackageTags>UI;Desktop;元包;界面;跨平台;新生命团队;NewLife;$(AssemblyName)</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj" />
+    <ProjectReference Include="..\NewLife.UI.Windows\NewLife.UI.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="!($([MSBuild]::IsOSPlatform('Windows')) And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows')">
+    <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj" />
+    <ProjectReference Include="..\NewLife.UI.Linux\NewLife.UI.Linux.csproj" />
+  </ItemGroup>
+
+</Project>

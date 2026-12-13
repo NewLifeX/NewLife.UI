@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 移动端目标框架在 iOS 立项时切换为 net*-ios；当前先用桌面 TFM 占位，保证解决方案可编译 -->
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <AssemblyTitle>NewLife UI iOS</AssemblyTitle>
+    <Description>iOS platform back-end for NewLife.UI: UIKit window and CoreText integration. 新生命界面框架 iOS 平台后端。</Description>
+    <PackageId>NewLife.UI.iOS</PackageId>
+    <PackageDescription>iOS platform back-end for NewLife.UI: UIKit window and CoreText integration. 新生命界面框架 iOS 平台后端。</PackageDescription>
+    <PackageTags>UI;iOS;界面;移动端;新生命团队;NewLife;$(AssemblyName)</PackageTags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj" />
+  </ItemGroup>
+
+</Project>

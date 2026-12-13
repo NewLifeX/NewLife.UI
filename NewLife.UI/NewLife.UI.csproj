@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <AssemblyTitle>NewLife UI</AssemblyTitle>
+    <Description>Lightweight, fully managed and AOT-friendly UI framework: element tree, layout, styling, controls and input routing on top of the NewLife.Imaging rasterizer. 纯托管轻量界面框架。</Description>
+    <PackageId>NewLife.UI</PackageId>
+    <PackageDescription>Lightweight, fully managed and AOT-friendly UI framework: element tree, layout, styling, controls and input routing on top of the NewLife.Imaging rasterizer. 纯托管轻量界面框架。</PackageDescription>
+    <PackageTags>UI;界面;布局;控件;样式;跨平台;渲染;新生命团队;NewLife;$(AssemblyName)</PackageTags>
+  </PropertyGroup>
+
+  <!-- net8.0 上 NewLife.Core 间接引入的 System.IO.Hashing 11.x 未声明 net8.0 支持，仅为构建告警，运行不受影响 -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1209" />
+    <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1209" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="XUnitTest" Key="00240000048000001401000006020000002400005253413100080000010001000d41eb3bdab5c2150958b46c95632b7e4dcb0af77ed8637bd8543875bc2443d01273143bb46655a48a92efa76251adc63ccca6d0e9cef2e0ce93e32b5043bea179a6c710981be4a71703a03e10960643f7df091f499cf60183ef0e4e4e2eebf26e25cea0eebf87c8a6d7f8130c283fc3f747cb90623f0aaa619825e3fcd82f267a0f4bfd26c9f2a6b5a62a6b180b4f6d1d091fce6bd60a9aa9aa5b815b833b44e0f2e58b28a354cb20f52f31bb3b3a7c54f515426537e41f9c20c07e51f9cab8abc311daac19a41bd473a51c7386f014edf1863901a5c29addc89da2f2659c9c1e95affd6997396b9680e317c493e974a813186da277ff9c1d1b30e33cb5a2f6" />
+  </ItemGroup>
+
+</Project>

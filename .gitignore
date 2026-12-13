@@ -30,3 +30,6 @@ bld/
 
 # 示例与冒烟输出
 Samples/UiDemo/output/
+
+# 冒烟输出
+/output/
