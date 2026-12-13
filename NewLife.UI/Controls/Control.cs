@@ -42,6 +42,20 @@ public abstract class Control : UiElement
 
     /// <summary>文本颜色；为空时跟随主题</summary>
     public ImageColor? Foreground { get; set; }
+
+    /// <summary>控件可视状态变化事件，供样式表重放伪状态规则</summary>
+    public event EventHandler? StateChanged;
+
+    /// <summary>阴影颜色；为空表示不绘制阴影</summary>
+    public ImageColor? ShadowColor { get; set; }
+
+    /// <summary>阴影模糊半径，单位逻辑像素；0 表示硬边阴影</summary>
+    public Double ShadowBlur { get; set; } = 8;
+
+    /// <summary>阴影纵向偏移，单位逻辑像素</summary>
+    public Double ShadowOffsetY { get; set; } = 2;
+    /// <summary>通知样式表控件状态已变化</summary>
+    protected void OnStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
     #endregion
 
     #region 布局

@@ -77,9 +77,34 @@ public sealed class UiCompositor
         var x = offsetX + element.Bounds.X;
         var y = offsetY + element.Bounds.Y;
 
+        // 元素级不透明度沿子树累积，最终写进每条绘制指令的 RenderPaint
+        var saved = _opacity;
+        _opacity = saved * Math.Clamp(element.Opacity, 0, 1);
+        try
+        {
+            DrawSelf(element, x, y);
+            foreach (var child in element.Children) DrawElement(child, x, y);
+        }
+        finally
+        {
+            _opacity = saved;
+        }
+    }
+
+    private Double _opacity = 1;
+
+    /// <summary>按当前累计不透明度构造画笔</summary>
+    private RenderPaint CreatePaint(ImageColor color) => new() { Color = color, Opacity = (Single)Math.Clamp(_opacity, 0, 1) };
+
+    /// <summary>绘制元素自身（不含子元素）</summary>
+    private void DrawSelf(UiElement element, Double x, Double y)
+    {
         // 通用装饰层：任何控件都可以声明背景、圆角与边框，具体控件只在需要时叠加自绘内容
-        if (element is Control control && (control.Background != null || control.BorderBrush != null))
-            DrawDecoration(control, x, y);
+        if (element is Control control)
+        {
+            if (control.ShadowColor != null) DrawShadow(control, x, y);
+            if (control.Background != null || control.BorderBrush != null) DrawDecoration(control, x, y);
+        }
 
         // 列表默认铺白底；显式设置背景或边框时交给通用装饰层
         if (element is ListBox lb && lb.Background == null && lb.BorderBrush == null)
@@ -106,8 +131,29 @@ public sealed class UiCompositor
                 // 面板默认透明，只做子元素容器；需要背景时通过样式或主题扩展
                 break;
         }
+    }
 
-        foreach (var child in element.Children) DrawElement(child, x, y);
+    /// <summary>绘制控件阴影：以逐层扩边的半透明圆角层近似模糊，成本随模糊半径线性增长</summary>
+    /// <param name="control">目标控件</param>
+    /// <param name="x">左上角横坐标</param>
+    /// <param name="y">左上角纵坐标</param>
+    private void DrawShadow(Control control, Double x, Double y)
+    {
+        var color = control.ShadowColor!.Value;
+        var blur = Math.Max(0, control.ShadowBlur);
+        var layers = blur < 1 ? 1 : (Int32)Math.Min(8, Math.Ceiling(blur));
+        for (var i = layers; i >= 1; i--)
+        {
+            var spread = blur * i / layers;
+            var alpha = (Byte)Math.Clamp(color.A * (1.0 - (Double)i / (layers + 1)) / 2, 1, 255);
+            var paint = CreatePaint(ImageColor.FromArgb(alpha, color.R, color.G, color.B));
+            _canvas.FillOval(
+                (Single)((x + control.Bounds.Width / 2) * _scaling),
+                (Single)((y + control.Bounds.Height / 2 + control.ShadowOffsetY) * _scaling),
+                (Single)((control.Bounds.Width / 2 + spread) * _scaling),
+                (Single)((control.Bounds.Height / 2 + spread) * _scaling),
+                paint);
+        }
     }
 
     /// <summary>绘制控件声明的背景、圆角与边框；未声明的部分保持透明</summary>
@@ -122,7 +168,7 @@ public sealed class UiCompositor
 
         if (control.BorderBrush != null && control.BorderThickness > 0)
         {
-            var paint = new RenderPaint { Color = control.BorderBrush.Value };
+            var paint = CreatePaint(control.BorderBrush.Value);
             _canvas.DrawRect(
                 (Single)(x * _scaling),
                 (Single)(y * _scaling),
@@ -144,7 +190,7 @@ public sealed class UiCompositor
         // 背景与圆角是标签自带的视觉属性，先铺底再写字
         if (label.Background != null) DrawRoundedSurface(x, y, label.Bounds.Width, label.Bounds.Height, label.CornerRadius, label.Background.Value);
 
-        var paint = new RenderPaint { Color = label.Foreground ?? _theme.Foreground };
+        var paint = CreatePaint(label.Foreground ?? _theme.Foreground);
         DrawText(label.Text, x, y + (label.Bounds.Height - label.FontSize) / 2, label.FontSize, paint);
     }
 
@@ -153,7 +199,7 @@ public sealed class UiCompositor
         var (background, foreground) = ResolveButtonColors(button);
         DrawRoundedSurface(x, y, button.Bounds.Width, button.Bounds.Height, button.CornerRadius, background);
 
-        var paint = new RenderPaint { Color = foreground };
+        var paint = CreatePaint(foreground);
         var textWidth = EstimateWidth(button.Content, 14);
         DrawText(button.Content, x + (button.Bounds.Width - textWidth) / 2, y + (button.Bounds.Height - 14) / 2, 14, paint);
     }
@@ -176,7 +222,7 @@ public sealed class UiCompositor
         var bounds = textBox.Bounds;
         DrawRoundedSurface(x, y, bounds.Width, bounds.Height, textBox.CornerRadius, _theme.Surface);
 
-        var borderPaint = new RenderPaint { Color = textBox.IsFocused ? _theme.Accent : _theme.Border };
+        var borderPaint = CreatePaint(textBox.IsFocused ? _theme.Accent : _theme.Border);
         _canvas.DrawRect(
             (Single)(x * _scaling),
             (Single)(y * _scaling),
@@ -188,7 +234,7 @@ public sealed class UiCompositor
         if (text.IsNullOrEmpty() && !textBox.Placeholder.IsNullOrEmpty())
         {
             DrawText(textBox.Placeholder, x + textBox.InnerPadding, y + (bounds.Height - textBox.FontSize) / 2, textBox.FontSize,
-                new RenderPaint { Color = _theme.MutedForeground });
+                CreatePaint(_theme.MutedForeground));
         }
         else
         {
@@ -203,7 +249,7 @@ public sealed class UiCompositor
             }
 
             DrawText(text, offsetX, y + (bounds.Height - textBox.FontSize) / 2, textBox.FontSize,
-                new RenderPaint { Color = _theme.Foreground });
+                CreatePaint(_theme.Foreground));
 
             if (textBox.IsFocused)
             {
@@ -219,7 +265,7 @@ public sealed class UiCompositor
         else if (item.IsPointerOver) DrawSurface(x, y, item.Bounds.Width, item.Bounds.Height, _theme.Hover);
 
         // 项高 28、字号 14 时上下各留 7 像素，与默认行高对齐
-        var paint = new RenderPaint { Color = item.IsSelected ? _theme.AccentForeground : _theme.Foreground };
+        var paint = CreatePaint(item.IsSelected ? _theme.AccentForeground : _theme.Foreground);
         DrawText(item.Text, x + 8, y + (item.Bounds.Height - 14) / 2, 14, paint);
     }
 
@@ -235,7 +281,7 @@ public sealed class UiCompositor
         var titleBackground = dialog.TitleBackground ?? _theme.Accent;
         DrawSurface(x, y, width, dialog.TitleHeight, titleBackground);
 
-        var paint = new RenderPaint { Color = dialog.TitleForeground ?? _theme.AccentForeground };
+        var paint = CreatePaint(dialog.TitleForeground ?? _theme.AccentForeground);
         DrawText(dialog.Title, x + 16, y + (dialog.TitleHeight - 16) / 2, 16, paint);
     }
 
@@ -243,7 +289,7 @@ public sealed class UiCompositor
     {
         if (width <= 0 || height <= 0) return;
 
-        var paint = new RenderPaint { Color = color };
+        var paint = CreatePaint(color);
         _canvas.FillRect(
             (Single)(x * _scaling),
             (Single)(y * _scaling),
@@ -261,7 +307,7 @@ public sealed class UiCompositor
             return;
         }
 
-        var paint = new RenderPaint { Color = color };
+        var paint = CreatePaint(color);
         var r = radius;
         // 中间横向与纵向两条矩形拼出十字，四角再补四个四分之一圆
         DrawSurface(x + r, y, width - r * 2, height, color);

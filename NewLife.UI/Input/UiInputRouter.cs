@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using NewLife.UI.Controls;
+
 namespace NewLife.UI.Input;
 
 /// <summary>命中测试与事件路由。命中取最深的可见元素，事件从命中元素沿父链冒泡，直到被标记为已处理</summary>
@@ -28,13 +31,13 @@ public static class UiInputRouter
         if (hit == null)
         {
             // 指针移出全部元素时，通知上一次悬停的元素离开
-            UpdateOver(null);
+            UpdateOver(root, null);
             return null;
         }
 
         // 悬停与按下态在路由层统一维护，控件只需读取状态，无需各自挂指针事件
         if (e.Type is UiInputEventType.PointerMove or UiInputEventType.PointerEnter or UiInputEventType.PointerDown or UiInputEventType.PointerUp)
-            UpdateOver(hit.Value.Element);
+            UpdateOver(root, hit.Value.Element);
         if (e.Type == UiInputEventType.PointerDown) SetPressed(hit.Value.Element, true);
 
         var target = hit.Value.Element;
@@ -70,25 +73,27 @@ public static class UiInputRouter
         return e.Handled;
     }
 
-    private static UiElement? _overElement;
+    // 悬停元素按界面根隔离，多个宿主并存时互不干扰；用弱表避免长期持有界面树
+    private static readonly ConditionalWeakTable<UiElement, UiElement?> _overElements = new();
 
-    private static void UpdateOver(UiElement? element)
+    private static void UpdateOver(UiElement root, UiElement? element)
     {
-        if (ReferenceEquals(_overElement, element)) return;
+        _overElements.TryGetValue(root, out var previous);
+        if (!ReferenceEquals(previous, element))
+        {
+            if (previous is InteractiveControl previousControl) previousControl.SetPointerOver(false);
+            else if (previous is ListBoxItem previousItem) previousItem.IsPointerOver = false;
 
-        var previous = _overElement;
-        _overElement = element;
+            if (element is InteractiveControl control) control.SetPointerOver(true);
+            else if (element is ListBoxItem item) item.IsPointerOver = true;
+        }
 
-        if (previous is Controls.InteractiveControl previousControl) previousControl.SetPointerOver(false);
-        else if (previous is Controls.ListBoxItem previousItem) previousItem.IsPointerOver = false;
-
-        if (element is Controls.InteractiveControl control) control.SetPointerOver(true);
-        else if (element is Controls.ListBoxItem item) item.IsPointerOver = true;
+        _overElements.AddOrUpdate(root, element);
     }
 
     private static void SetPressed(UiElement element, Boolean pressed)
     {
-        if (element is Controls.InteractiveControl control) control.SetPressed(pressed);
+        if (element is InteractiveControl control) control.SetPressed(pressed);
     }
 
     /// <summary>指针按下时把焦点交给最近的可聚焦祖先，未找到则清除焦点</summary>

@@ -41,14 +41,14 @@ public abstract class InteractiveControl : Control, Input.IInputAware, IUiContex
     /// <returns>命中且可用时为真</returns>
     public override Boolean HitTest(Double x, Double y) => IsEnabled && base.HitTest(x, y);
 
+    /// <summary>是否获得键盘焦点</summary>
+    public Boolean IsFocused => Context is Hosting.IUiFocusScope scope && ReferenceEquals(scope.FocusedElement, this);
+
     /// <summary>指针是否悬停在本控件上，由指针移动事件维护，供伪状态样式使用</summary>
     public Boolean IsPointerOver { get; private set; }
 
     /// <summary>是否按下指针，由 PointerDown/PointerUp 维护</summary>
     public Boolean IsPressed { get; private set; }
-
-    /// <summary>是否获得键盘焦点</summary>
-    public Boolean IsFocused => Context is Hosting.IUiFocusScope scope && ReferenceEquals(scope.FocusedElement, this);
 
     /// <summary>更新指针悬停态，状态变化时触发重绘；仅可参与输入的控件支持</summary>
     /// <param name="over">是否悬停</param>
@@ -58,6 +58,7 @@ public abstract class InteractiveControl : Control, Input.IInputAware, IUiContex
 
         IsPointerOver = over;
         Invalidate(UiInvalidation.Render);
+        OnStateChanged();
     }
 
     /// <summary>更新按下态，状态变化时触发重绘</summary>
@@ -68,6 +69,7 @@ public abstract class InteractiveControl : Control, Input.IInputAware, IUiContex
 
         IsPressed = pressed;
         Invalidate(UiInvalidation.Render);
+        OnStateChanged();
     }
 
     /// <summary>按输入事件类型推断伪状态：移动刷新悬停，按下置按下态，抬起复位</summary>

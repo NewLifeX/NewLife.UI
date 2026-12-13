@@ -17,7 +17,7 @@ public class Label : Control
     /// <summary>背景圆角半径，单位逻辑像素</summary>
     public Double CornerRadius { get; set; } = 4;
 
-    /// <summary>按文本长度估算内容宽度，高度取字号</summary>
+    /// <summary>按文本长度估算内容宽度，高度取字号；开启换行后按可用宽度分行累加高度</summary>
     /// <param name="available">可用尺寸</param>
     /// <returns>内容尺寸</returns>
     protected override Layout.UiSize MeasureCore(Layout.UiSize available)
@@ -29,8 +29,55 @@ public class Label : Control
 
         // 自绘背景时补上左右留白，避免文字贴着边框
         if (Background != null) width += Padding.Horizontal > 0 ? Padding.Horizontal : size;
-        return new Layout.UiSize(Math.Min(width, available.Width), size * 1.4);
+
+        if (Wrap && available.Width > 0 && width > available.Width)
+        {
+            var lines = CountWrappedLines(Math.Max(1, available.Width - Padding.Horizontal), size);
+            return new Layout.UiSize(available.Width, size * LineHeight * lines);
+        }
+
+        return new Layout.UiSize(Math.Min(width, available.Width), size * LineHeight);
     }
+
+    /// <summary>按字符宽度逐字断行，返回行高为字号倍数的行数</summary>
+    /// <param name="limit">每行可用宽度，逻辑像素</param>
+    /// <param name="fontSize">字号</param>
+    /// <returns>行数，至少为 1</returns>
+    public Int32 CountWrappedLines(Double limit, Double fontSize)
+    {
+        if (Text.IsNullOrEmpty() || limit <= 0) return 1;
+
+        var lines = 1;
+        var current = 0d;
+        foreach (var c in Text)
+        {
+            // 显式换行符直接换行，不再累加宽度
+            if (c == '\n')
+            {
+                lines++;
+                current = 0;
+                continue;
+            }
+
+            var charWidth = c > 0x2E80 ? fontSize : fontSize * 0.5;
+            if (current > 0 && current + charWidth > limit)
+            {
+                lines++;
+                current = charWidth;
+            }
+            else
+            {
+                current += charWidth;
+            }
+        }
+        return lines;
+    }
+
+    /// <summary>是否允许多行换行；关闭时按单行截断显示</summary>
+    public Boolean Wrap { get; set; }
+
+    /// <summary>行高倍数，用于换行后的高度估算与基线对齐</summary>
+    public Double LineHeight { get; set; } = 1.4;
 
     /// <summary>字号，单位逻辑像素</summary>
     public Double FontSize { get; set; } = 14;
