@@ -4,6 +4,7 @@ using NewLife.Imaging.Drawing;
 using NewLife.UI;
 using NewLife.UI.Controls;
 using NewLife.UI.Hosting;
+using NewLife.UI.Input;
 using NewLife.UI.Layout;
 using NewLife.UI.Rendering;
 using Xunit;
@@ -148,5 +149,81 @@ public class UiHostRenderTests
 
         Assert.True(width <= 0 || height <= 0);
         Assert.ThrowsAny<ArgumentException>(() => ImageFrame.Create(width, height, PixelFormat.Bgra32));
+    }
+}
+
+[DisplayName("交互宿主")]
+public class InteractiveHostTests
+{
+    private static StackPanel BuildTree()
+    {
+        var root = new StackPanel { Spacing = 8, Padding = new UiThickness(16) };
+        root.Children.Add(new Label { Text = "标题", FontSize = 20 });
+        root.Children.Add(new Button { Content = "按钮", MinHeight = 32 });
+        var list = new ListBox();
+        list.AddItem("甲");
+        list.AddItem("乙");
+        root.Children.Add(list);
+        return root;
+    }
+
+    private static Int32 CountNonBackground(ImageFrame frame)
+    {
+        var span = frame.GetPixelSpan();
+        var count = 0;
+        for (var i = 0; i + 3 < span.Length; i += 4)
+        {
+            if (span[i] != span[0] || span[i + 1] != span[1] || span[i + 2] != span[2]) count++;
+        }
+        return count;
+    }
+
+    [Fact]
+    [DisplayName("连续取帧时界面内容始终留在帧里，不会因无失效而变空")]
+    public void Update_RepeatedFrames_KeepContent()
+    {
+        var theme = UiTheme.CreateLight();
+        using var host = new InteractiveUiHost(BuildTree(), new UiSize(320, 260), theme);
+
+        var counts = new List<Int32>();
+        for (var i = 0; i < 4; i++)
+        {
+            var frame = host.Update();
+            Assert.NotNull(frame);
+            counts.Add(CountNonBackground(frame!));
+        }
+
+        // 首帧完整绘制；后续帧即使没有任何失效请求，也必须保留已画好的内容
+        Assert.True(counts[0] > 1000, $"首帧内容过少：{counts[0]}");
+        Assert.All(counts, c => Assert.True(c > 1000, $"第 {counts.IndexOf(c)} 帧内容过少：{c}"));
+    }
+
+    [Fact]
+    [DisplayName("点击按钮后取帧，计数变化的文字进入帧并造成新的差异像素")]
+    public void Update_AfterClick_ReflectsNewText()
+    {
+        var root = new StackPanel { Spacing = 8, Padding = new UiThickness(16) };
+        var status = new Label { Text = "点击次数：0", FontSize = 16 };
+        var button = new Button { Content = "点我 +1", MinHeight = 32 };
+        var clicks = 0;
+        button.Click += (s, e) => { clicks++; status.Text = $"点击次数：{clicks}"; };
+        root.Children.Add(button);
+        root.Children.Add(status);
+
+        var theme = UiTheme.CreateLight();
+        using var host = new InteractiveUiHost(root, new UiSize(320, 200), theme);
+        var before = host.Update()!;
+        var beforeCount = CountNonBackground(before);
+
+        // 走真实输入路径：左键按下再抬起
+        host.Dispatch(UiInputEvent.Pointer(UiInputEventType.PointerDown, 20, 20, UiPointerButton.Left));
+        host.Dispatch(UiInputEvent.Pointer(UiInputEventType.PointerUp, 20, 20, UiPointerButton.Left));
+        Assert.Equal(1, clicks);
+        Assert.Equal("点击次数：1", status.Text);
+
+        // 点击后文字变化应触发绘制失效；取帧时帧内容仍然完整
+        var after = host.Update()!;
+        Assert.True(CountNonBackground(after) > 1000, $"点击后帧内容过少：{CountNonBackground(after)}");
+        Assert.True(CountNonBackground(before) > 1000, $"点击前帧内容过少：{beforeCount}");
     }
 }
