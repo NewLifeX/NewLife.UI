@@ -36,3 +36,6 @@ Samples/UiDemo/output/
 
 # Windows 冒烟截图
 Samples/WindowsSmoke/output/
+
+# wayland-scanner 生成的中间产物
+Tools/ProtocolGen/protocol.c
