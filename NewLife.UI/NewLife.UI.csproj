@@ -16,6 +16,17 @@
 
   <ItemGroup>
     <PackageReference Include="NewLife.Core" Version="12.1.2026.1209" />
+    <!--
+      开发阶段：本地联动 Imaging 源码。
+      同级目录存在 C:\X\NewLife.Imaging 时走项目引用，直接吃未发布的渲染内核改动；
+      该目录不存在（CI、独立克隆、打包）时回落到 NuGet 正式版，保证外部使用者不受影响。
+      参考 NewLife.Cube.React 引用 NewLife.Cube、Stardust 引用 NewLife.Remoting 的同一写法。
+    -->
+    <ProjectReference Include="..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj"
+                      Condition="Exists('..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj')" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!Exists('..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj')">
     <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1209" />
   </ItemGroup>
 
