@@ -44,7 +44,7 @@ public static class Program
         host.Render(frame, theme);
         var png = new Imaging.Codecs.PngCodec().Encode(frame);
 
-        var dir = args.Length > 0 ? args[0] : "output";
+        var dir = args.Length > 0 ? args[0] : "Bin";
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, "ui-smoke.png");
         File.WriteAllBytes(path, png);

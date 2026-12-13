@@ -84,8 +84,8 @@ if (args.Contains("--once"))
             System.Threading.Thread.Sleep(200);
             var frame = Imaging.ImageFrame.Create(480, 320, Imaging.PixelFormat.Bgra32);
             host.Render(frame, theme);
-            Directory.CreateDirectory("output");
-            File.WriteAllBytes(Path.Combine("output", "windows-smoke.png"), new Imaging.Codecs.PngCodec().Encode(frame));
+            Directory.CreateDirectory("Bin");
+            File.WriteAllBytes(Path.Combine("Bin", "windows-smoke.png"), new Imaging.Codecs.PngCodec().Encode(frame));
             Console.WriteLine($"presenter={window.PresenterName}");
             Console.WriteLine($"one frame presented, clicks={clicks}");
             return 0;

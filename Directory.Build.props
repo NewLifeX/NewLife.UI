@@ -12,7 +12,7 @@
     <FileVersion>$(Version)</FileVersion>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <Deterministic>false</Deterministic>
-    <OutputPath>..\Bin</OutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory)Bin\</OutputPath>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

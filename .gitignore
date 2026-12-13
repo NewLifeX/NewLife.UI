@@ -32,7 +32,7 @@ bld/
 # 示例与冒烟输出
 Samples/UiDemo/output/
 
-# 冒烟输出
+# 冒烟输出（历史目录，现已统一写入 /Bin）
 /output/
 
 # Windows 冒烟截图

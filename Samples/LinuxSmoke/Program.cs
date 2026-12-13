@@ -40,9 +40,9 @@ theme.Fonts = NewLife.UI.Rendering.UiFontProbe.Detect();
 
 var frame = NewLife.Imaging.ImageFrame.Create(480, 320, NewLife.Imaging.PixelFormat.Bgra32);
 host.Render(frame, theme);
-Directory.CreateDirectory("output");
+Directory.CreateDirectory("Bin");
 var png = new NewLife.Imaging.Codecs.PngCodec().Encode(frame);
-File.WriteAllBytes(Path.Combine("output", "linux-smoke.png"), png);
+File.WriteAllBytes(Path.Combine("Bin", "linux-smoke.png"), png);
 Console.WriteLine($"rendered {frame.Width}x{frame.Height} png={png.Length} fonts={(theme.Fonts == null ? "null" : theme.Fonts.Fonts.Count.ToString())}");
 
 return 0;
