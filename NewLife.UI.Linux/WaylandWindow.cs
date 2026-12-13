@@ -89,15 +89,19 @@ public sealed class WaylandWindow : IDisposable
         _wmBase = WaylandNative.Bind(_registry, wmBaseGlobal.Name, "xdg_wm_base", Math.Min(wmBaseGlobal.Version, ShellVersion));
         if (_compositor == IntPtr.Zero || _shm == IntPtr.Zero || _wmBase == IntPtr.Zero) return false;
 
+        // bind 只写入连接缓冲，必须往返一次让合成器登记新对象；否则后续请求会被判为未知对象
+        WaylandNative.Flush(_display);
+        WaylandNative.Roundtrip(_display);
+
         WaylandNative.SetListener(_wmBase, WaylandNative.ListenerKind.WmBasePing);
 
         _surface = WaylandNative.CreateSurface(_compositor);
         if (_surface == IntPtr.Zero) return false;
 
-        _xdgSurface = WaylandNative.Marshal(_wmBase, 2, "xdg_surface", ShellVersion, _surface);
+        _xdgSurface = WaylandNative.CreateXdgSurface(_wmBase, _surface, ShellVersion);
         if (_xdgSurface == IntPtr.Zero) return false;
 
-        _toplevel = WaylandNative.Marshal(_xdgSurface, 1, "xdg_toplevel", ShellVersion, IntPtr.Zero);
+        _toplevel = WaylandNative.CreateXdgToplevel(_xdgSurface, ShellVersion);
         if (_toplevel == IntPtr.Zero) return false;
 
         WaylandNative.SetListener(_xdgSurface, WaylandNative.ListenerKind.XdgSurfaceConfigure);
@@ -105,6 +109,8 @@ public sealed class WaylandWindow : IDisposable
 
         WaylandNative.SetTitle(_toplevel, Title);
         WaylandNative.CommitSurface(_surface);
+        // 空 surface 的首次 commit 是触发 configure 的必要条件，必须立刻送出
+        WaylandNative.Flush(_display);
 
         // create 阶段只等一次配置：合成器下发首帧尺寸后才能分配缓冲
         WaitConfigure(1000);
@@ -152,6 +158,7 @@ public sealed class WaylandWindow : IDisposable
             WaylandNative.DispatchPending(_display);
             if (!WaylandNative.Roundtrip(_display)) break;
         }
+
     }
 
     private void AllocateBuffer(Int32 width, Int32 height)

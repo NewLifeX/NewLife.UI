@@ -141,6 +141,43 @@ public static unsafe class WaylandNative
         }
     }
 
+    /// <summary>取代理对象的接口名。wl_proxy_get_interface 是静态内联函数，改为按结构布局直读</summary>
+    /// <param name="proxy">代理对象</param>
+    /// <returns>接口名；取不到时为空串</returns>
+    public static String GetInterfaceName(IntPtr proxy)
+    {
+        if (proxy == IntPtr.Zero) return "";
+
+        try
+        {
+            // struct wl_proxy { const struct wl_interface *interface; ... }
+            var iface = System.Runtime.InteropServices.Marshal.ReadIntPtr(proxy);
+            if (iface == IntPtr.Zero) return "";
+
+            var name = System.Runtime.InteropServices.Marshal.ReadIntPtr(iface);
+            return name == IntPtr.Zero ? "" : System.Runtime.InteropServices.Marshal.PtrToStringAnsi(name) ?? "";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    /// <summary>把连接缓冲中的请求写给合成器，不等待回复</summary>
+    /// <param name="display">显示连接</param>
+    public static void Flush(IntPtr display)
+    {
+        if (display == IntPtr.Zero) return;
+
+        try
+        {
+            DisplayFlush(display);
+        }
+        catch
+        {
+        }
+    }
+
     /// <summary>刷新并同步一次，确保请求送达合成器</summary>
     /// <param name="display">显示连接</param>
     /// <returns>成功为真</returns>
@@ -194,7 +231,8 @@ public static unsafe class WaylandNative
 
             if (iface == IntPtr.Zero || wlRegistry == IntPtr.Zero) return IntPtr.Zero;
 
-            // bind 的四个协议参数依次为：全局名、接口名、版本、接口描述符；返回对象类型由第四个参数决定
+            // bind 的四个协议参数：全局名、接口名、版本、接口描述符。
+            // 返回值是新代理，其接口类型由 marshal 的 interface 参数决定，必须传被绑定的接口本身
             var nameBytes = System.Runtime.InteropServices.Marshal.StringToHGlobalAnsi(interfaceName);
             var args = AllocArgs(4);
             try
@@ -203,8 +241,7 @@ public static unsafe class WaylandNative
                 Set(args, 1, nameBytes.ToInt64());
                 Set(args, 2, version);
                 Set(args, 3, iface.ToInt64());
-                var proxy = MarshalArray(registry, 0, wlRegistry, version, 0, args);
-                return proxy;
+                return MarshalArray(registry, 0, iface, version, 0, args);
             }
             finally
             {
@@ -226,7 +263,81 @@ public static unsafe class WaylandNative
 
         try
         {
-            return CompositorCreateSurface(compositor);
+            // wl_compositor_create_surface 是静态内联函数，没有导出符号，走数组版 marshal
+            var iface = WlInterface.Find("wl_surface");
+            if (iface == IntPtr.Zero) return IntPtr.Zero;
+
+            var args = AllocArgs(1);
+            try
+            {
+                return MarshalArray(compositor, 0, iface, 1, 0, args);
+            }
+            finally
+            {
+                FreeArgs(args);
+            }
+        }
+        catch
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>创建 xdg_surface。签名是 no，参数依次为新对象占位与作为父对象的 wl_surface</summary>
+    /// <param name="shell">xdg_wm_base 代理</param>
+    /// <param name="surface">wl_surface 代理</param>
+    /// <param name="version">xdg_surface 版本</param>
+    /// <returns>xdg_surface 指针，失败为 0</returns>
+    public static IntPtr CreateXdgSurface(IntPtr shell, IntPtr surface, UInt32 version)
+    {
+        if (shell == IntPtr.Zero || surface == IntPtr.Zero) return IntPtr.Zero;
+
+        try
+        {
+            var iface = WlInterface.Find("xdg_surface");
+            if (iface == IntPtr.Zero) return IntPtr.Zero;
+
+            var args = AllocArgs(2);
+            try
+            {
+                // 第一个槽位是新对象，由库按 interface 参数填充；第二个是父 wl_surface
+                Set(args, 0, 0);
+                Set(args, 1, surface.ToInt64());
+                return MarshalArray(shell, 2, iface, version, 0, args);
+            }
+            finally
+            {
+                FreeArgs(args);
+            }
+        }
+        catch
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>创建 xdg_toplevel。签名是 n，只有一个新对象参数</summary>
+    /// <param name="xdgSurface">xdg_surface 代理</param>
+    /// <param name="version">xdg_toplevel 版本</param>
+    /// <returns>xdg_toplevel 指针，失败为 0</returns>
+    public static IntPtr CreateXdgToplevel(IntPtr xdgSurface, UInt32 version)
+    {
+        if (xdgSurface == IntPtr.Zero) return IntPtr.Zero;
+
+        try
+        {
+            var iface = WlInterface.Find("xdg_toplevel");
+            if (iface == IntPtr.Zero) return IntPtr.Zero;
+
+            var args = AllocArgs(1);
+            try
+            {
+                return MarshalArray(xdgSurface, 1, iface, version, 0, args);
+            }
+            finally
+            {
+                FreeArgs(args);
+            }
         }
         catch
         {
@@ -249,7 +360,10 @@ public static unsafe class WaylandNative
         try
         {
             for (var i = 0; i < args.Length; i++) Set(slots, i, args[i]);
-            MarshalArray(proxy, opcode, IntPtr.Zero, 0, 0, slots);
+
+            // 无参数请求传 NULL 参数数组，传非空指针会让库读到无效槽位
+            var argPtr = args.Length == 0 ? IntPtr.Zero : slots;
+            MarshalArray(proxy, opcode, IntPtr.Zero, 0, 0, argPtr);
             return true;
         }
         catch
@@ -459,7 +573,8 @@ public static unsafe class WaylandNative
 
         try
         {
-            return ProxyAddListener(proxy, GetListener(kind), IntPtr.Zero);
+            var rc = ProxyAddListener(proxy, GetListener(kind), IntPtr.Zero);
+            return rc;
         }
         catch
         {

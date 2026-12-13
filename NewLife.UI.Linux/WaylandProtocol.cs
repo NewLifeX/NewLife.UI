@@ -87,7 +87,7 @@ internal static unsafe class WaylandProtocol
         // bind 的 new_id 槽位留空：由库按运行期参数创建，构建期引用自身会形成递归
         // bind 的 types 槽位只需非空即可触发代理创建；实际类型由运行期参数决定，
         // 因此这里放一个"未命名接口"占位，避免库把新代理误标成某个具体类型
-        new("bind", "usun", [], [IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, InterfacePlaceholder]),
+        new("bind", "usun", []),
     ],
     [
         new("global", "usu", []),
@@ -101,7 +101,8 @@ internal static unsafe class WaylandProtocol
 
     private static IntPtr BuildCompositor() => Build("wl_compositor", 4,
     [
-        new("create_surface", "n", []),
+        // new_id 槽位需要接口描述符，用延迟解析避免与 wl_surface 的构建互相递归
+        new("create_surface", "n", [], () => Surface),
         new("create_region", "n", []),
     ], []);
 
@@ -200,7 +201,7 @@ internal static unsafe class WaylandProtocol
     /// <param name="Signature">签名</param>
     /// <param name="Types">对象参数对应的接口描述符</param>
     /// <param name="NewIdTypes">new_id 参数对应的接口描述符，长度与参数个数一致</param>
-    private readonly record struct MessageSource(String Name, String Signature, IntPtr[] Types, IntPtr[]? NewIdTypes = null);
+    private readonly record struct MessageSource(String Name, String Signature, IntPtr[] Types, Func<IntPtr>? LazyType = null);
 
     private static readonly List<IntPtr> _allocated = [];
 
@@ -261,7 +262,7 @@ internal static unsafe class WaylandProtocol
             var source = messages[i];
             pointer[i].Name = StringToNative(source.Name);
             pointer[i].Signature = StringToNative(source.Signature);
-            pointer[i].Types = BuildTypes(source.Signature, source.Types, source.NewIdTypes);
+            pointer[i].Types = BuildTypes(source.Signature, source.Types, source.LazyType);
         }
 
         _allocated.Add(block);
@@ -270,9 +271,9 @@ internal static unsafe class WaylandProtocol
 
     /// <summary>按签名生成 types 数组：对象参数（o 或 ?o 的 o）占用对应下标，
     /// 其余槽位留空。下标必须与签名里的参数位置严格一致，否则库会读错对象</summary>
-    private static IntPtr BuildTypes(String signature, IntPtr[] interfaces, IntPtr[]? newIdTypes = null)
+    private static IntPtr BuildTypes(String signature, IntPtr[] interfaces, Func<IntPtr>? lazyType = null)
     {
-        if (interfaces.Length == 0 && (newIdTypes == null || newIdTypes.Length == 0)) return IntPtr.Zero;
+        if (interfaces.Length == 0 && lazyType == null) return IntPtr.Zero;
 
         var count = CountArgs(signature);
         if (count <= 0) return IntPtr.Zero;
@@ -292,10 +293,12 @@ internal static unsafe class WaylandProtocol
                 case 'u':
                 case 'f':
                 case 's':
-                case 'n':
-                    var slot = index;
                     index++;
-                    if (newIdTypes != null && slot < newIdTypes.Length && newIdTypes[slot] != IntPtr.Zero) slots[slot] = newIdTypes[slot];
+                    break;
+                case 'n':
+                    // new_id 位放接口描述符，库据此创建代理
+                    if (lazyType != null) slots[index] = lazyType();
+                    index++;
                     break;
                 case 'a':
                 case 'h':
@@ -307,8 +310,6 @@ internal static unsafe class WaylandProtocol
                     index++;
                     break;
                 case '?':
-                    // 可选标记，不占位置，其后的类型按上述规则处理
-                    break;
                 default:
                     // 数字前缀是 since 版本标记，不是参数
                     break;
