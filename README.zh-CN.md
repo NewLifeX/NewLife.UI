@@ -17,7 +17,7 @@
 
 > **[English](README.md)** | 简体中文
 
-轻量、纯托管、适配 NativeAOT 的 .NET 界面框架：界面树、两阶段布局、样式、高频控件与输入路由，由 [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) 的纯托管光栅内核绘制。Windows 与国产 Linux 桌面（统信 UOS、银河麒麟、深度 deepin）优先，其次是 macOS，Android 与 iOS 为长期必达项。
+轻量、纯托管、适配 NativeAOT 的 .NET 界面框架：界面树、两阶段布局、样式、高频控件与输入路由，由 [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) 的纯托管光栅内核绘制。Windows 与 Linux 桌面（Ubuntu Desktop、Fedora 等通用桌面，国内以统信 UOS、银河麒麟、深度 deepin 为重点验证）优先，其次是 macOS，Android 与 iOS 为长期必达项。
 
 源码：https://github.com/NewLifeX/NewLife.UI  
 NuGet：`NewLife.UI`

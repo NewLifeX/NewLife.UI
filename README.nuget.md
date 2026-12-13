@@ -19,7 +19,7 @@
 
 > English | **[简体中文](https://github.com/NewLifeX/NewLife.UI/blob/master/README.zh-CN.md)**
 
-A lightweight, fully managed and AOT-friendly UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing, drawn by the pure managed rasterizer in [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging). Windows and Chinese domestic Linux desktops (UnionTech UOS, Kylin, deepin) come first; macOS next; Android and iOS are long-term commitments.
+A lightweight, fully managed and AOT-friendly UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing, drawn by the pure managed rasterizer in [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging). Windows and Linux desktops (Ubuntu Desktop, Fedora, etc.; verified mainly on UnionTech UOS, Kylin and deepin) come first; macOS next; Android and iOS are long-term commitments.
 
 Source: https://github.com/NewLifeX/NewLife.UI  
 NuGet: `NewLife.UI`
