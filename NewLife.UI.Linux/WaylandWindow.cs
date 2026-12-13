@@ -23,6 +23,9 @@ public sealed class WaylandWindow : IDisposable
     private Boolean _closed;
     private Boolean _disposed;
 
+    /// <summary>xdg-shell 接口版本，取主流合成器都支持的稳定版本</summary>
+    private const UInt32 ShellVersion = 1;
+
     /// <summary>窗口标题</summary>
     public String Title { get; }
 
@@ -82,9 +85,15 @@ public sealed class WaylandWindow : IDisposable
 
         // 注册表绑定：wl_compositor / wl_shm 由 libwayland 导出描述符，xdg_wm_base 用自建描述符
         _compositor = WaylandNative.Bind(_registry, compositorGlobal.Name, "wl_compositor", Math.Min(compositorGlobal.Version, 4));
+
         _shm = WaylandNative.Bind(_registry, shmGlobal.Name, "wl_shm", Math.Min(shmGlobal.Version, 1));
-        _wmBase = WaylandNative.Bind(_registry, wmBaseGlobal.Name, "xdg_wm_base", Math.Min(wmBaseGlobal.Version, WaylandProtocol.Version));
+
+        _wmBase = WaylandNative.Bind(_registry, wmBaseGlobal.Name, "xdg_wm_base", Math.Min(wmBaseGlobal.Version, ShellVersion));
+
         if (_compositor == IntPtr.Zero || _shm == IntPtr.Zero || _wmBase == IntPtr.Zero) return false;
+
+        // 注册表代理在用完后仍可能收到 late global 事件，先挂一个空监听器，避免库按空 types 解析出错
+        WaylandNative.SetListener(_registry, WaylandNative.ListenerKind.RegistryGlobal);
 
 
 
@@ -94,10 +103,10 @@ public sealed class WaylandWindow : IDisposable
         _surface = WaylandNative.CreateSurface(_compositor);
         if (_surface == IntPtr.Zero) return false;
 
-        _xdgSurface = WaylandNative.Marshal(_wmBase, 2, "xdg_surface", WaylandProtocol.Version, _surface);
+        _xdgSurface = WaylandNative.Marshal(_wmBase, 2, "xdg_surface", ShellVersion, _surface);
         if (_xdgSurface == IntPtr.Zero) return false;
 
-        _toplevel = WaylandNative.Marshal(_xdgSurface, 1, "xdg_toplevel", WaylandProtocol.Version, IntPtr.Zero);
+        _toplevel = WaylandNative.Marshal(_xdgSurface, 1, "xdg_toplevel", ShellVersion, IntPtr.Zero);
         if (_toplevel == IntPtr.Zero) return false;
 
         WaylandNative.SetListener(_xdgSurface, WaylandNative.ListenerKind.XdgSurfaceConfigure);

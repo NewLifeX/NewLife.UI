@@ -191,16 +191,18 @@ public static unsafe class WaylandNative
         {
             var iface = WlInterface.Find(interfaceName);
             var wlRegistry = WlInterface.Find("wl_registry");
+
             if (iface == IntPtr.Zero || wlRegistry == IntPtr.Zero) return IntPtr.Zero;
 
-            // bind 的三个协议参数依次为：全局名、接口名、版本；返回对象类型由接口描述符决定
+            // bind 的四个协议参数依次为：全局名、接口名、版本、接口描述符；返回对象类型由第四个参数决定
             var nameBytes = System.Runtime.InteropServices.Marshal.StringToHGlobalAnsi(interfaceName);
-            var args = AllocArgs(3);
+            var args = AllocArgs(4);
             try
             {
                 Set(args, 0, name);
                 Set(args, 1, nameBytes.ToInt64());
                 Set(args, 2, version);
+                Set(args, 3, iface.ToInt64());
                 return MarshalArray(registry, 0, wlRegistry, version, 0, args);
             }
             finally
@@ -511,6 +513,15 @@ public static unsafe class WaylandNative
     {
         switch (kind)
         {
+            case ListenerKind.RegistryGlobal:
+                if (_registrySlots == IntPtr.Zero)
+                {
+                    var slots = AllocSlots(3);
+                    WriteSlot(slots, 0, _registryGlobal);
+                    _registrySlots = slots;
+                }
+                return _registrySlots;
+
             case ListenerKind.WmBasePing:
                 if (_wmBaseSlots == IntPtr.Zero)
                 {

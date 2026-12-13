@@ -2,193 +2,310 @@ using System.Runtime.InteropServices;
 
 namespace NewLife.UI.Linux;
 
-/// <summary>xdg-shell 协议描述符：按 wl_interface 结构手写，供 wl_registry_bind 与
-/// wl_proxy_marshal_flags 使用。协议版本取 xdg-shell stable v1，语法与
-/// wayland-protocols 的 xdg-shell.xml 一致，避免运行时依赖协议生成器。</summary>
+/// <summary>Wayland 协议元数据表。协议签名必须精确：libwayland 收发时按签名逐个消费
+/// wl_argument 槽位，少一个参数就会把后续事件读错位（表现为 message too short 或退出时 double free）。
+/// 本表的名字、签名与对象参数位置均取自 wayland-scanner 对 wayland.xml 与 xdg-shell.xml 的生成结果。</summary>
 internal static unsafe class WaylandProtocol
 {
-    private static readonly IntPtr WlSurface = NewLife.UI.Linux.WlInterface.Find("wl_surface");
-    private static readonly IntPtr WlOutput = NewLife.UI.Linux.WlInterface.Find("wl_output");
-    private static readonly IntPtr WlSeat = NewLife.UI.Linux.WlInterface.Find("wl_seat");
-
-    // 消息表按请求/事件下标排列，名字只用于诊断，签名必须与协议一致
-    private static readonly WlMessageSource[] WmBaseRequests =
-    [
-        new WlMessageSource("destroy", ""),
-        new WlMessageSource("create_positioner", "n"),
-        new WlMessageSource("get_xdg_surface", "no"),
-        new WlMessageSource("pong", "u"),
-    ];
-
-    private static readonly WlMessageSource[] WmBaseEvents =
-    [
-        new WlMessageSource("ping", "u"),
-    ];
-
-    private static readonly WlMessageSource[] SurfaceRequests =
-    [
-        new WlMessageSource("destroy", ""),
-        new WlMessageSource("get_toplevel", "n"),
-        new WlMessageSource("get_popup", "noo"),
-        new WlMessageSource("set_window_geometry", "iiii"),
-        new WlMessageSource("ack_configure", "u"),
-    ];
-
-    private static readonly WlMessageSource[] SurfaceEvents =
-    [
-        new WlMessageSource("configure", "u"),
-    ];
-
-    private static readonly WlMessageSource[] ToplevelRequests =
-    [
-        new WlMessageSource("destroy", ""),
-        new WlMessageSource("set_parent", "?o"),
-        new WlMessageSource("set_title", "s"),
-        new WlMessageSource("set_app_id", "s"),
-        new WlMessageSource("show_window_menu", "ouii"),
-        new WlMessageSource("move", "ou"),
-        new WlMessageSource("resize", "ouu"),
-        new WlMessageSource("set_max_size", "ii"),
-        new WlMessageSource("set_min_size", "ii"),
-        new WlMessageSource("set_maximized", ""),
-        new WlMessageSource("unset_maximized", ""),
-        new WlMessageSource("set_fullscreen", "?o"),
-        new WlMessageSource("unset_fullscreen", ""),
-        new WlMessageSource("set_minimized", ""),
-    ];
-
-    private static readonly WlMessageSource[] ToplevelEvents =
-    [
-        new WlMessageSource("configure", "iia"),
-        new WlMessageSource("close", ""),
-        new WlMessageSource("configure_bounds", "ii"),
-        new WlMessageSource("wm_capabilities", "a"),
-    ];
-
-    private static readonly WlMessageSource[] PositionerRequests =
-    [
-        new WlMessageSource("destroy", ""),
-        new WlMessageSource("set_size", "ii"),
-        new WlMessageSource("set_anchor_rect", "iiii"),
-        new WlMessageSource("set_anchor", "u"),
-        new WlMessageSource("set_gravity", "u"),
-        new WlMessageSource("set_constraint_adjustment", "u"),
-        new WlMessageSource("set_offset", "ii"),
-    ];
-
-    private static readonly WlMessageSource[] PopupRequests =
-    [
-        new WlMessageSource("destroy", ""),
-        new WlMessageSource("grab", "ou"),
-        new WlMessageSource("reposition", "ou"),
-    ];
-
-    private static readonly WlMessageSource[] PopupEvents =
-    [
-        new WlMessageSource("configure", "iiii"),
-        new WlMessageSource("popup_done", ""),
-        new WlMessageSource("repositioned", "u"),
-    ];
-
-    private static IntPtr _wmBase;
+    private static IntPtr _display;
+    private static IntPtr _registry;
+    private static IntPtr _callback;
+    private static IntPtr _compositor;
+    private static IntPtr _shm;
+    private static IntPtr _shmPool;
+    private static IntPtr _buffer;
     private static IntPtr _surface;
-    private static IntPtr _toplevel;
-    private static IntPtr _positioner;
-    private static IntPtr _popup;
+    private static IntPtr _shell;
+    private static IntPtr _xdgSurface;
+    private static IntPtr _xdgToplevel;
+
+    /// <summary>wl_display 描述符</summary>
+    internal static IntPtr Display => _display == IntPtr.Zero ? _display = BuildDisplay() : _display;
+
+    /// <summary>wl_registry 描述符</summary>
+    internal static IntPtr Registry => _registry == IntPtr.Zero ? _registry = BuildRegistry() : _registry;
+
+    /// <summary>wl_callback 描述符</summary>
+    internal static IntPtr Callback => _callback == IntPtr.Zero ? _callback = BuildCallback() : _callback;
+
+    /// <summary>wl_compositor 描述符</summary>
+    internal static IntPtr Compositor => _compositor == IntPtr.Zero ? _compositor = BuildCompositor() : _compositor;
+
+    /// <summary>wl_shm 描述符</summary>
+    internal static IntPtr Shm => _shm == IntPtr.Zero ? _shm = BuildShm() : _shm;
+
+    /// <summary>wl_shm_pool 描述符</summary>
+    internal static IntPtr ShmPool => _shmPool == IntPtr.Zero ? _shmPool = BuildShmPool() : _shmPool;
+
+    /// <summary>wl_buffer 描述符</summary>
+    internal static IntPtr Buffer => _buffer == IntPtr.Zero ? _buffer = BuildBuffer() : _buffer;
+
+    /// <summary>wl_surface 描述符</summary>
+    internal static IntPtr Surface => _surface == IntPtr.Zero ? _surface = BuildSurface() : _surface;
 
     /// <summary>xdg_wm_base 描述符</summary>
-    internal static IntPtr WmBase => _wmBase == IntPtr.Zero ? _wmBase = Build("xdg_wm_base", WmBaseRequests, WmBaseEvents) : _wmBase;
+    internal static IntPtr Shell => _shell == IntPtr.Zero ? _shell = BuildShell() : _shell;
 
     /// <summary>xdg_surface 描述符</summary>
-    internal static IntPtr Surface => _surface == IntPtr.Zero ? _surface = Build("xdg_surface", SurfaceRequests, SurfaceEvents) : _surface;
+    internal static IntPtr XdgSurface => _xdgSurface == IntPtr.Zero ? _xdgSurface = BuildXdgSurface() : _xdgSurface;
 
     /// <summary>xdg_toplevel 描述符</summary>
-    internal static IntPtr Toplevel => _toplevel == IntPtr.Zero ? _toplevel = Build("xdg_toplevel", ToplevelRequests, ToplevelEvents) : _toplevel;
+    internal static IntPtr XdgToplevel => _xdgToplevel == IntPtr.Zero ? _xdgToplevel = BuildXdgToplevel() : _xdgToplevel;
 
-    /// <summary>xdg_positioner 描述符</summary>
-    internal static IntPtr Positioner => _positioner == IntPtr.Zero ? _positioner = Build("xdg_positioner", PositionerRequests, []) : _positioner;
-
-    /// <summary>xdg_popup 描述符</summary>
-    internal static IntPtr Popup => _popup == IntPtr.Zero ? _popup = Build("xdg_popup", PopupRequests, PopupEvents) : _popup;
-
-    /// <summary>按名字取手写的协议描述符</summary>
+    /// <summary>按名字取描述符</summary>
     /// <param name="name">接口名</param>
     /// <returns>描述符指针，未知接口为 0</returns>
     internal static IntPtr Find(String name) => name switch
     {
-        "xdg_wm_base" => WmBase,
-        "xdg_surface" => Surface,
-        "xdg_toplevel" => Toplevel,
-        "xdg_positioner" => Positioner,
-        "xdg_popup" => Popup,
+        "wl_display" => Display,
+        "wl_registry" => Registry,
+        "wl_callback" => Callback,
+        "wl_compositor" => Compositor,
+        "wl_shm" => Shm,
+        "wl_shm_pool" => ShmPool,
+        "wl_buffer" => Buffer,
+        "wl_surface" => Surface,
+        "xdg_wm_base" => Shell,
+        "xdg_surface" => XdgSurface,
+        "xdg_toplevel" => XdgToplevel,
         _ => IntPtr.Zero,
     };
 
-    /// <summary>协议版本，取各合成器普遍支持的稳定版本</summary>
-    internal const UInt32 Version = 4;
+    #region 各接口描述符
+    private static IntPtr BuildDisplay() => Build("wl_display", 1,
+    [
+        new("sync", "n", []),
+        new("get_registry", "n", []),
+    ],
+    [
+        new("error", "ous", []),
+        new("delete_id", "u", []),
+    ]);
 
-    private static IntPtr Build(String name, WlMessageSource[] requests, WlMessageSource[] events)
+    private static IntPtr BuildRegistry() => Build("wl_registry", 1,
+    [
+        // bind 的 new_id 槽位留空：由库按运行期参数创建，构建期引用自身会形成递归
+        new("bind", "usun", [], null),
+    ],
+    [
+        new("global", "usu", []),
+        new("global_remove", "u", []),
+    ]);
+
+    private static IntPtr BuildCallback() => Build("wl_callback", 1, [],
+    [
+        new("done", "u", []),
+    ]);
+
+    private static IntPtr BuildCompositor() => Build("wl_compositor", 4,
+    [
+        new("create_surface", "n", []),
+        new("create_region", "n", []),
+    ], []);
+
+    private static IntPtr BuildShm() => Build("wl_shm", 1,
+    [
+        new("create_pool", "nhi", []),
+    ],
+    [
+        new("format", "u", []),
+    ]);
+
+    private static IntPtr BuildShmPool() => Build("wl_shm_pool", 1,
+    [
+        new("create_buffer", "niiiiu", []),
+        new("destroy", "", []),
+        new("resize", "i", []),
+    ], []);
+
+    private static IntPtr BuildBuffer() => Build("wl_buffer", 1,
+    [
+        new("destroy", "", []),
+    ],
+    [
+        new("release", "", []),
+    ]);
+
+    private static IntPtr BuildSurface() => Build("wl_surface", 4,
+    [
+        new("destroy", "", []),
+        new("attach", "?oii", []),
+        new("damage", "iiii", []),
+        new("frame", "n", []),
+        new("set_opaque_region", "?o", []),
+        new("set_input_region", "?o", []),
+        new("commit", "", []),
+        new("set_buffer_transform", "2i", []),
+        new("set_buffer_scale", "3i", []),
+        new("damage_buffer", "4iiii", []),
+    ],
+    [
+        new("enter", "o", []),
+        new("leave", "o", []),
+    ]);
+
+    private static IntPtr BuildShell() => Build("xdg_wm_base", 1,
+    [
+        new("destroy", "", []),
+        new("create_positioner", "n", []),
+        // get_xdg_surface 的 new_id 描述符运行期不依赖 types，留空避免构建期递归
+        new("get_xdg_surface", "no", []),
+        new("pong", "u", []),
+    ],
+    [
+        new("ping", "u", []),
+    ]);
+
+    private static IntPtr BuildXdgSurface() => Build("xdg_surface", 1,
+    [
+        new("destroy", "", []),
+        new("get_toplevel", "n", []),
+        new("get_popup", "n?oo", []),
+        new("set_window_geometry", "iiii", []),
+        new("ack_configure", "u", []),
+    ],
+    [
+        new("configure", "u", []),
+    ]);
+
+    private static IntPtr BuildXdgToplevel() => Build("xdg_toplevel", 1,
+    [
+        new("destroy", "", []),
+        // set_parent 指向自身，构建期不解析，运行期由库按参数填
+        new("set_parent", "?o", []),
+        new("set_title", "s", []),
+        new("set_app_id", "s", []),
+        new("show_window_menu", "ouii", []),
+        new("move", "ou", []),
+        new("resize", "ouu", []),
+        new("set_max_size", "ii", []),
+        new("set_min_size", "ii", []),
+        new("set_maximized", "", []),
+        new("unset_maximized", "", []),
+        new("set_fullscreen", "?o", []),
+        new("unset_fullscreen", "", []),
+        new("set_minimized", "", []),
+    ],
+    [
+        new("configure", "iia", []),
+        new("close", "", []),
+    ]);
+    #endregion
+
+    #region 描述符构建
+    /// <summary>一条协议消息：名字、签名，以及按位置对应的对象接口描述符</summary>
+    /// <param name="Name">消息名</param>
+    /// <param name="Signature">签名</param>
+    /// <param name="Types">对象参数对应的接口描述符</param>
+    /// <param name="NewIdTypes">new_id 参数对应的接口描述符，长度与参数个数一致</param>
+    private readonly record struct MessageSource(String Name, String Signature, IntPtr[] Types, IntPtr[]? NewIdTypes = null);
+
+    private static readonly List<IntPtr> _allocated = [];
+
+    /// <summary>构建 wl_interface 描述符。内存在进程内长期持有，不释放</summary>
+    private static IntPtr Build(String name, Int32 version, MessageSource[] requests, MessageSource[] events)
     {
-        // wl_interface 与 wl_message 均为原生结构，这里一次性分配到非托管堆并长期持有，
-        // 描述符只在进程内使用，不释放
-        var messageSize = sizeof(WlMessage);
-        var requestPtr = Alloc(requests.Length * messageSize);
-        for (var i = 0; i < requests.Length; i++)
-        {
-            WriteMessage(requestPtr + i * messageSize, requests[i]);
-        }
-
-        var eventPtr = Alloc(events.Length * messageSize);
-        for (var i = 0; i < events.Length; i++)
-        {
-            WriteMessage(eventPtr + i * messageSize, events[i]);
-        }
-
-        // wl_interface 布局（64 位）：name*, version(Int32), method_count(Int32), methods*,
-        // event_count(Int32), events*。Int32 字段后各跟 4 字节填充，因此按 Int64 下标写入
-        var iface = Alloc(48);
-        var span = new Span<Int64>((void*)iface, 6);
-        span[0] = StringToHGlobalUtf8(name).ToInt64();
-        span[1] = Version | ((Int64)requests.Length << 32);
-        span[2] = requestPtr.ToInt64();
-        span[3] = events.Length;
-        span[4] = eventPtr.ToInt64();
-        span[5] = 0;
+        var iface = Marshal.AllocHGlobal(sizeof(WlInterface));
+        var pointer = (WlInterface*)iface;
+        pointer->Name = StringToNative(name);
+        pointer->Version = version;
+        pointer->MethodCount = requests.Length;
+        pointer->Methods = BuildMessages(requests);
+        pointer->EventCount = events.Length;
+        pointer->Events = BuildMessages(events);
+        _allocated.Add(iface);
         return iface;
     }
 
-    /// <summary>取文档级常量：wl_interface 与 wl_message 的字节大小，供分配时使用</summary>
-    /// <returns>结构体字节大小</returns>
-    internal static (Int32 Interface, Int32 Message) Sizes => (sizeof(WlInterface), sizeof(WlMessage));
-
-    private static void WriteMessage(IntPtr target, WlMessageSource message)
+    private static IntPtr BuildMessages(MessageSource[] messages)
     {
-        // wl_message 布局（64 位）：name*, signature*, types**。types 为指向接口指针数组的指针
-        var span = new Span<Int64>((void*)target, 3);
-        span[0] = StringToHGlobalUtf8(message.Name).ToInt64();
-        span[1] = StringToHGlobalUtf8(message.Signature).ToInt64();
-        span[2] = IntPtr.Zero;
+        if (messages.Length == 0) return IntPtr.Zero;
+
+        var size = sizeof(WlMessage);
+        var block = Marshal.AllocHGlobal(size * messages.Length);
+        var pointer = (WlMessage*)block;
+        for (var i = 0; i < messages.Length; i++)
+        {
+            var source = messages[i];
+            pointer[i].Name = StringToNative(source.Name);
+            pointer[i].Signature = StringToNative(source.Signature);
+            pointer[i].Types = BuildTypes(source.Signature, source.Types, source.NewIdTypes);
+        }
+
+        _allocated.Add(block);
+        return block;
     }
 
-    private static IntPtr Alloc(Int32 size)
+    /// <summary>按签名生成 types 数组：对象参数（o 或 ?o 的 o）占用对应下标，
+    /// 其余槽位留空。下标必须与签名里的参数位置严格一致，否则库会读错对象</summary>
+    private static IntPtr BuildTypes(String signature, IntPtr[] interfaces, IntPtr[]? newIdTypes = null)
     {
-        var pointer = Marshal.AllocHGlobal(size == 0 ? 1 : size);
-        new Span<Byte>((void*)pointer, size == 0 ? 1 : size).Clear();
-        return pointer;
+        if (interfaces.Length == 0) return IntPtr.Zero;
+
+        var count = CountArgs(signature);
+        if (count <= 0) return IntPtr.Zero;
+
+        var block = Marshal.AllocHGlobal(IntPtr.Size * count);
+        var slots = (IntPtr*)block;
+        for (var i = 0; i < count; i++) slots[i] = IntPtr.Zero;
+
+        var used = 0;
+        var index = 0;
+        for (var i = 0; i < signature.Length && index < count; i++)
+        {
+            var type = signature[i];
+            switch (type)
+            {
+                case 'i':
+                case 'u':
+                case 'f':
+                case 's':
+                case 'n':
+                    var slot = index;
+                    index++;
+                    if (newIdTypes != null && slot < newIdTypes.Length && newIdTypes[slot] != IntPtr.Zero) slots[slot] = newIdTypes[slot];
+                    break;
+                case 'a':
+                case 'h':
+                    index++;
+                    break;
+                case 'o':
+                    if (used < interfaces.Length && interfaces[used] != IntPtr.Zero) slots[index] = interfaces[used];
+                    used++;
+                    index++;
+                    break;
+                case '?':
+                    // 可选标记，不占位置，其后的类型按上述规则处理
+                    break;
+                default:
+                    // 数字前缀是 since 版本标记，不是参数
+                    break;
+            }
+        }
+
+        _allocated.Add(block);
+        return block;
     }
 
-    // 描述符全在 WlInterface 的静态构造期创建，名字与签名指针在此批量分配并常驻，不再释放
-    private static readonly List<IntPtr> _strings = [];
+    private static Int32 CountArgs(String signature)
+    {
+        var count = 0;
+        foreach (var c in signature)
+        {
+            if (c is 'i' or 'u' or 'f' or 's' or 'o' or 'n' or 'a' or 'h') count++;
+        }
 
-    private static IntPtr StringToHGlobalUtf8(String value)
+        return count;
+    }
+
+    private static IntPtr StringToNative(String value)
     {
         var pointer = Marshal.StringToHGlobalAnsi(value);
-        _strings.Add(pointer);
+        _allocated.Add(pointer);
         return pointer;
     }
 
-
-    /// <summary>wl_interface 布局：名称、版本、请求数、请求表、事件数、事件表</summary>
+    /// <summary>wl_interface 布局：name、version、method_count、methods、event_count、events</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct WlInterface
     {
@@ -200,7 +317,7 @@ internal static unsafe class WaylandProtocol
         public IntPtr Events;
     }
 
-    /// <summary>wl_message 布局：名称、签名、类型表</summary>
+    /// <summary>wl_message 布局：name、signature、types</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct WlMessage
     {
@@ -208,6 +325,5 @@ internal static unsafe class WaylandProtocol
         public IntPtr Signature;
         public IntPtr Types;
     }
-
-    private readonly record struct WlMessageSource(String Name, String Signature);
+    #endregion
 }

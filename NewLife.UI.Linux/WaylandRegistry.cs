@@ -39,8 +39,7 @@ public static class WaylandRegistry
 
         // wl_registry_listener 的 global 回调：(data, registry, name, interface*, version)
         var globals = WaylandNative.EnumerateGlobalsDetailed(registry, display);
-        // 全局接口表已取到，立即注销监听器，避免后续事件落到默认处理而触发协议错误
-        WaylandNative.RemoveListener(registry);
+
         foreach (var item in globals)
         {
             if (interfaceNames.Length > 0 && !interfaceNames.Contains(item.Key)) continue;
