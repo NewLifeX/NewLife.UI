@@ -186,7 +186,8 @@ public static unsafe class WaylandNative
             var iface = WlInterface.Find(interfaceName);
             if (iface == IntPtr.Zero) return IntPtr.Zero;
 
-            // wl_registry_bind 是宏，真实入口是 wl_proxy_marshal_flags(name, "usun", ...)，参数依次为名称、接口名、版本、接口描述符
+            // wl_registry_bind 是宏：wl_proxy_marshal_flags(registry, WL_REGISTRY_BIND=0, &wl_registry_interface, version, 0, name, interfaceName, version, iface)
+            // 注意最后一个参数是「被绑定接口的描述符」，返回对象类型由协议定义，不需要调用方提供 out 指针
             var wlInterface = WlInterface.Find("wl_interface");
             if (wlInterface == IntPtr.Zero) return IntPtr.Zero;
 
@@ -618,13 +619,13 @@ public static unsafe class WaylandNative
         }
     }
 
-    /// <summary>枚举注册表全局接口，同时返回每个接口的位序，供 wl_registry_bind 使用</summary>
+    /// <summary>枚举注册表全局接口，同时返回每个接口的位序与广播版本，供 wl_registry_bind 使用</summary>
     /// <param name="registry">wl_registry</param>
     /// <param name="display">显示连接，为空时用最近一次连接</param>
-    /// <returns>接口名到位序的映射，同名接口保留首个</returns>
-    public static Dictionary<String, UInt32> EnumerateGlobalsWithOrder(IntPtr registry, IntPtr display = default)
+    /// <returns>接口名到位序与版本，同名接口保留首个</returns>
+    public static Dictionary<String, (UInt32 Name, UInt32 Version)> EnumerateGlobalsDetailed(IntPtr registry, IntPtr display = default)
     {
-        var result = new Dictionary<String, UInt32>();
+        var result = new Dictionary<String, (UInt32, UInt32)>();
         if (registry == IntPtr.Zero) return result;
 
         GlobalOrderCallback callback = (data, reg, name, iface, version) =>
@@ -632,7 +633,7 @@ public static unsafe class WaylandNative
             try
             {
                 var text = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(iface);
-                if (!String.IsNullOrEmpty(text) && !result.ContainsKey(text!)) result[text!] = name;
+                if (!String.IsNullOrEmpty(text) && !result.ContainsKey(text!)) result[text!] = (name, version);
             }
             catch
             {

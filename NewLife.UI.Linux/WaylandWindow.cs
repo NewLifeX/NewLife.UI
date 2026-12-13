@@ -74,16 +74,16 @@ public sealed class WaylandWindow : IDisposable
         _registry = WaylandNative.GetRegistry(_display);
         if (_registry == IntPtr.Zero) return false;
 
-        // RegistryWait 必须与 GetRegistry 同一个连接，才能收到 global 事件
+        // 注册表枚举必须与 GetRegistry 同一个连接，才能收到 global 事件
         var globals = WaylandRegistry.Bind(_registry, _display, ["wl_compositor", "wl_shm", "xdg_wm_base"]);
-        if (!globals.TryGetValue("wl_compositor", out var compositorName) || compositorName == 0) return false;
-        if (!globals.TryGetValue("wl_shm", out var shmName) || shmName == 0) return false;
-        if (!globals.TryGetValue("xdg_wm_base", out var wmBaseName) || wmBaseName == 0) return false;
+        if (!globals.TryGetValue("wl_compositor", out var compositorGlobal)) return false;
+        if (!globals.TryGetValue("wl_shm", out var shmGlobal)) return false;
+        if (!globals.TryGetValue("xdg_wm_base", out var wmBaseGlobal)) return false;
 
-        var stage = new System.Text.StringBuilder();
-        _compositor = WaylandNative.Bind(_registry, compositorName, "wl_compositor", 4);
-        _shm = WaylandNative.Bind(_registry, shmName, "wl_shm", 1);
-        _wmBase = WaylandNative.Bind(_registry, wmBaseName, "xdg_wm_base", WaylandProtocol.Version);
+        // 注册表绑定：wl_compositor / wl_shm 由 libwayland 导出描述符，xdg_wm_base 用自建描述符
+        _compositor = WaylandNative.Bind(_registry, compositorGlobal.Name, "wl_compositor", Math.Min(compositorGlobal.Version, 4));
+        _shm = WaylandNative.Bind(_registry, shmGlobal.Name, "wl_shm", Math.Min(shmGlobal.Version, 1));
+        _wmBase = WaylandNative.Bind(_registry, wmBaseGlobal.Name, "xdg_wm_base", Math.Min(wmBaseGlobal.Version, WaylandProtocol.Version));
         if (_compositor == IntPtr.Zero || _shm == IntPtr.Zero || _wmBase == IntPtr.Zero) return false;
 
         WaylandNative.SetListener(_wmBase, WaylandNative.ListenerKind.WmBasePing);

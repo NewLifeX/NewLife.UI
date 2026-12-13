@@ -27,21 +27,18 @@ public static class WaylandRegistry
         return names;
     }
 
-    /// <summary>枚举注册表中的全局接口名，并按需绑定指定接口</summary>
+    /// <summary>枚举注册表中的全局接口名，并按需筛选出关心接口的位序与广播版本</summary>
     /// <param name="registry">wl_registry 指针</param>
     /// <param name="display">显示连接</param>
-    /// <param name="interfaceNames">需要绑定的接口名；为空时只枚举</param>
-    /// <returns>接口名到位序的映射，与绑定结果</returns>
-    public static Dictionary<String, UInt32> Bind(IntPtr registry, IntPtr display, String[] interfaceNames)
+    /// <param name="interfaceNames">需要筛选的接口名；为空时返回全部</param>
+    /// <returns>接口名到位序与版本的映射</returns>
+    public static Dictionary<String, (UInt32 Name, UInt32 Version)> Bind(IntPtr registry, IntPtr display, String[] interfaceNames)
     {
-        var result = new Dictionary<String, UInt32>();
+        var result = new Dictionary<String, (UInt32, UInt32)>();
         if (registry == IntPtr.Zero) return result;
 
-        var names = new List<String>();
-        var orders = new List<UInt32>();
-
         // wl_registry_listener 的 global 回调：(data, registry, name, interface*, version)
-        var globals = WaylandNative.EnumerateGlobalsWithOrder(registry, display);
+        var globals = WaylandNative.EnumerateGlobalsDetailed(registry, display);
         foreach (var item in globals)
         {
             if (interfaceNames.Length > 0 && !interfaceNames.Contains(item.Key)) continue;
