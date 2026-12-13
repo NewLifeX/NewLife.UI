@@ -21,6 +21,9 @@ public sealed class Win32Window : IDisposable
     private ImageFrame? _frame;
     private Boolean _disposed;
 
+    /// <summary>本次重绘需要回贴的像素区域；为空表示回贴整帧</summary>
+    public (ImageFrame Frame, Int32 Left, Int32 Top, Int32 Right, Int32 Bottom)? PaintTile { get; set; }
+
     /// <summary>客户区尺寸变化事件，参数为新尺寸（逻辑像素）</summary>
     public event EventHandler<Layout.UiSize>? ClientSizeChanged;
 
@@ -182,28 +185,34 @@ public sealed class Win32Window : IDisposable
                     try
                     {
                         EnsureFrame();
+                        PaintTile = null;
                         if (_frame != null)
                         {
                             // Paint 回调里由界面自行完成布局与坏点区域重绘，窗口只负责把帧贴上去；
                             // 界面在回调里会顺带记录本次实际重绘区域，供截屏与诊断
                             Paint?.Invoke(this, _frame);
 
-                            // 优先用 Direct2D 贴图，不可用或失败时退回 GDI
+                            // 优先用 Direct2D 贴图，不可用或失败时退回 GDI；
+                            // PaintTile 非空表示界面只重绘了局部，按该区域回贴即可
+                            var tile = PaintTile;
                             if (_d2dPresenter?.IsReady == true)
                             {
                                 try
                                 {
-                                    _d2dPresenter.Present(_frame);
+                                    if (tile is { } t) _d2dPresenter.Present(t.Frame, t.Left, t.Top, t.Right, t.Bottom);
+                                    else _d2dPresenter.Present(_frame);
                                 }
                                 catch
                                 {
                                     _d2dPresenter = null;
-                                    _presenter?.Present(_frame, hdc);
+                                    if (tile is { } g) _presenter?.Present(g.Frame, hdc, g.Left, g.Top, g.Right, g.Bottom);
+                                    else _presenter?.Present(_frame, hdc);
                                 }
                             }
                             else
                             {
-                                _presenter?.Present(_frame, hdc);
+                                if (tile is { } t) _presenter?.Present(t.Frame, hdc, t.Left, t.Top, t.Right, t.Bottom);
+                                else _presenter?.Present(_frame, hdc);
                             }
                         }
                     }

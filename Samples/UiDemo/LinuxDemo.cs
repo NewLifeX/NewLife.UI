@@ -61,13 +61,11 @@ internal static class LinuxDemo
                 _ => UiInputEventType.PointerMove,
             };
             host.Dispatch(UiInputEvent.Pointer(type, e.X, e.Y, UiPointerButton.Left));
-            host.RequestLayout();
             Present(host, window);
         };
         window.Wheel += (s, e) =>
         {
             host.Dispatch(UiInputEvent.Pointer(UiInputEventType.Wheel, e.X, e.Y, UiPointerButton.None, e.Delta));
-            host.RequestLayout();
             Present(host, window);
         };
         window.Keyboard += (s, e) =>
@@ -81,7 +79,6 @@ internal static class LinuxDemo
                 _ => UiInputEventType.KeyUp,
             };
             host.Dispatch(UiInputEvent.Key(type, key, text, e.Shift, e.Control));
-            host.RequestLayout();
             Present(host, window);
         };
 
@@ -116,13 +113,11 @@ internal static class LinuxDemo
                 _ => UiInputEventType.PointerMove,
             };
             host.Dispatch(UiInputEvent.Pointer(type, e.X, e.Y, UiPointerButton.Left));
-            host.RequestLayout();
             Present(host, window);
         };
         window.Wheel += (s, e) =>
         {
             host.Dispatch(UiInputEvent.Pointer(UiInputEventType.Wheel, e.X, e.Y, UiPointerButton.None, e.Delta));
-            host.RequestLayout();
             Present(host, window);
         };
         window.Keyboard += (s, e) =>
@@ -136,14 +131,12 @@ internal static class LinuxDemo
             };
             var text = e.Message == X11Window.Messages.Char ? ((Char)e.KeyCode).ToString() : null;
             host.Dispatch(UiInputEvent.Key(type, e.KeyCode, text, e.Shift, e.Control));
-            host.RequestLayout();
             Present(host, window);
         };
 
         // 曝光事件表示窗口需要重画，指针与键盘只触发界面响应；两者都走同一条"重排 + 重绘 + 贴图"路径
         window.RedrawRequested += (s, e) =>
         {
-            host.RequestLayout();
             Present(host, window);
         };
 

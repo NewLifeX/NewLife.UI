@@ -69,10 +69,12 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         LayoutRequested = false;
     }
 
-    /// <summary>驱动一次完整帧：需要时布局，然后按脏区绘制</summary>
+    /// <summary>驱动一次完整帧：需要时布局，然后按脏区绘制。</summary>
     /// <param name="frame">目标帧</param>
     /// <param name="theme">绘制主题</param>
     /// <returns>本次是否真正发生了绘制</returns>
+    /// <remarks>只要发生过布局就整窗重绘：元素位置变化会影响不在脏区里的邻接像素，
+    /// 纯绘制失效才按脏区裁剪重绘，避免逐像素优化的收益被残影抵消</remarks>
     public Boolean Update(Imaging.ImageFrame frame, UiTheme theme)
     {
         if (frame == null) throw new ArgumentNullException(nameof(frame));
@@ -82,6 +84,17 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         _inUpdate = true;
         try
         {
+            if (LayoutRequested)
+            {
+                // 本次布局会改变元素位置，脏区不能只按失效元素算，必须整窗重绘
+                DirtyRegion = UiRect.Empty;
+                LastLayoutChanged = true;
+            }
+            else
+            {
+                LastLayoutChanged = false;
+            }
+
             RunLayout();
             Render(frame, theme);
         }
@@ -91,6 +104,9 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         }
         return painted;
     }
+
+    /// <summary>仅当本次绘制前没有发生元素位置变化时，<see cref="LastDirtyRegion"/> 才可作为局部回贴依据</summary>
+    public Boolean LastLayoutChanged { get; private set; }
 
     /// <summary>把界面树合成为图像帧；调用前应先执行 <see cref="RunLayout"/></summary>
     /// <param name="frame">目标帧，尺寸应与客户区按缩放换算后一致</param>
@@ -111,9 +127,33 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         {
             _inUpdate = false;
         }
+
+        // 元素自身矩形之外的视觉（圆角外扩、阴影、抗锯齿）可能落在脏区外面；
+        // 带这类修饰的元素按元素矩形失效时，必须让平台整帧回贴
         LastDirtyRegion = dirty;
+        LastDirtySafe = !HasDecorationOverflow(Root, dirty);
         RenderRequested = false;
         DirtyRegion = UiRect.Empty;
+    }
+
+    /// <summary>本次绘制的脏区是否可以安全地只回贴该区域（不含圆角、阴影等外扩视觉）</summary>
+    public Boolean LastDirtySafe { get; private set; } = true;
+
+    /// <summary>检查脏区内是否画了带阴影或描边的控件，这类控件的像素会超出自身矩形</summary>
+    private Boolean HasDecorationOverflow(UiElement element, UiRect dirty)
+    {
+        if (element is Controls.Control control && (control.ShadowColor != null || control.BorderBrush != null))
+        {
+            var bounds = element.GetBoundsInWindow();
+            if (!bounds.IsEmpty && (dirty.IsEmpty || bounds.IntersectsWith(dirty))) return true;
+        }
+
+        foreach (var child in element.Children)
+        {
+            if (HasDecorationOverflow(child, dirty)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>请求重新布局</summary>

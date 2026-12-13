@@ -360,4 +360,35 @@ public class DirtyRegionTests
         Assert.True(host.DirtyRegion.IsEmpty);
         Assert.True(host.RenderRequested);
     }
+
+    [Fact]
+    [DisplayName("纯绘制失效只重绘脏区，布局变化则整窗重绘")]
+    public void Update_PureRenderChange_KeepsDirtyRegion()
+    {
+        var root = new StackPanel();
+        var button = new Button { Content = "A" };
+        root.Children.Add(button);
+        var host = new OffscreenHost(root, new UiSize(200, 200));
+
+        // 直接排布，确保后续只出现绘制失效（宿主构造时并不自动布局）
+        host.RunLayout();
+
+        var frame = NewLife.Imaging.ImageFrame.Create(200, 200, NewLife.Imaging.PixelFormat.Bgra32);
+        var theme = NewLife.UI.Rendering.UiTheme.CreateLight();
+
+
+        // 仅悬停导致的重绘：不重新布局，脏区只含该按钮
+        host.RequestInvalidate(button, UiInvalidation.Render);
+        host.Update(frame, theme);
+        Assert.False(host.LastLayoutChanged);
+        Assert.False(host.LastDirtyRegion.IsEmpty);
+        Assert.Equal(button.GetBoundsInWindow().Width, host.LastDirtyRegion.Width);
+        Assert.True(host.LastDirtySafe);
+
+        // 请求布局后再次更新：位置可能变化，整窗重绘
+        host.RequestLayout();
+        host.Update(frame, theme);
+        Assert.True(host.LastLayoutChanged);
+        Assert.True(host.LastDirtyRegion.IsEmpty);
+    }
 }

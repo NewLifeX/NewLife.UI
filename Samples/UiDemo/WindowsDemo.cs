@@ -46,7 +46,19 @@ internal static class WindowsDemo
 
         // 窗口只提供画布：每次重绘都在 Paint 回调里让宿主驱动一次布局与合成，再把帧贴回去。
         // 界面自行铺满整窗，所以只需把帧交给呈现器，不需要在回调里再画
-        window.Paint += (s, frame) => host.Update();
+        window.Paint += (s, frame) =>
+        {
+            // 先合成，再按本次是否为局部重绘决定回贴范围：布局变化、圆角阴影外扩都整帧回贴
+            host.Update();
+            if (!host.DirtyUnsafe && !host.DirtyRegion.IsEmpty)
+            {
+                var left = (Int32)Math.Floor(host.DirtyRegion.X * host.Scaling);
+                var top = (Int32)Math.Floor(host.DirtyRegion.Y * host.Scaling);
+                var right = (Int32)Math.Ceiling(host.DirtyRegion.Right * host.Scaling);
+                var bottom = (Int32)Math.Ceiling(host.DirtyRegion.Bottom * host.Scaling);
+                window.PaintTile = (frame, left, top, right, bottom);
+            }
+        };
         window.Pointer += (s, e) => OnPointer(window, host, e.X, e.Y, e.Message);
         window.Wheel += (s, e) =>
         {

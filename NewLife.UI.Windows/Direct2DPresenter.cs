@@ -53,7 +53,15 @@ public sealed unsafe class Direct2DPresenter : IDisposable
 
     /// <summary>把帧绘制到窗口</summary>
     /// <param name="frame">图像帧，必须为 BGRA32</param>
-    public void Present(ImageFrame frame)
+    public void Present(ImageFrame frame) => Present(frame, 0, 0, frame?.Width ?? 0, frame?.Height ?? 0);
+
+    /// <summary>把帧的指定区域绘制到窗口，用于脏区局部回贴</summary>
+    /// <param name="frame">图像帧，必须为 BGRA32</param>
+    /// <param name="left">区域左边界，设备像素</param>
+    /// <param name="top">区域上边界，设备像素</param>
+    /// <param name="right">区域右边界，设备像素</param>
+    /// <param name="bottom">区域下边界，设备像素</param>
+    public void Present(ImageFrame frame, Int32 left, Int32 top, Int32 right, Int32 bottom)
     {
         if (frame == null) throw new ArgumentNullException(nameof(frame));
         if (frame.Format != PixelFormat.Bgra32) throw new NotSupportedException($"Direct2D presentation requires BGRA32, got {frame.Format}");
@@ -71,11 +79,20 @@ public sealed unsafe class Direct2DPresenter : IDisposable
             if (!EnsureResources(frame.Width, frame.Height)) return;
         }
 
-        var pitch = (UInt32)(frame.Width * 4);
-        var rect = new D2DInterop.D2D1_RECT_U { Left = 0, Top = 0, Right = (UInt32)frame.Width, Bottom = (UInt32)frame.Height };
+        var x0 = Math.Clamp(left, 0, frame.Width);
+        var y0 = Math.Clamp(top, 0, frame.Height);
+        var x1 = Math.Clamp(right, x0, frame.Width);
+        var y1 = Math.Clamp(bottom, y0, frame.Height);
+        if (x1 <= x0 || y1 <= y0) return;
+
+        var pitch = (UInt32)frame.Stride;
+        var rect = new D2DInterop.D2D1_RECT_U { Left = (UInt32)x0, Top = (UInt32)y0, Right = (UInt32)x1, Bottom = (UInt32)y1 };
+
+        // 只上传变化区域：CopyFromMemory 按帧行跨距读源像素，局部上传省掉整帧显存拷贝
         fixed (Byte* source = frame.Data.Span)
         {
-            if (_copyFromMemory(_bitmap, ref rect, (IntPtr)source, pitch) < 0) return;
+            var origin = source + y0 * frame.Stride + x0 * 4;
+            if (_copyFromMemory(_bitmap, ref rect, (IntPtr)origin, pitch) < 0) return;
         }
 
         if (_beginDraw!(_renderTarget) < 0) return;
@@ -83,9 +100,15 @@ public sealed unsafe class Direct2DPresenter : IDisposable
         // 界面帧按不透明输出，使用“忽略 Alpha”合成模式，避免未预乘像素发灰；
         // 目标矩形按 DIP 给出，窗口尺寸变化后也要跟着重建，否则贴图落在旧尺寸上显示空白
         NativeMethods.GetClientRect(_hwnd, out var clientRect);
-        var width = Math.Min(frame.Width, clientRect.Width);
-        var height = Math.Min(frame.Height, clientRect.Height);
-        var area = new D2DInterop.D2D1_RECT_F { Left = 0, Top = 0, Right = width, Bottom = height };
+        var width = Math.Min(x1, clientRect.Width);
+        var height = Math.Min(y1, clientRect.Height);
+        if (width <= x0 || height <= y0)
+        {
+            _endDraw!(_renderTarget, out _, out _);
+            return;
+        }
+
+        var area = new D2DInterop.D2D1_RECT_F { Left = x0, Top = y0, Right = width, Bottom = height };
         _drawBitmap!(_renderTarget, _bitmap, ref area, 1f, 1, ref area);
 
         if (_endDraw!(_renderTarget, out _, out _) == D2DInterop.D2DERR_RECREATE_TARGET) Recreate();

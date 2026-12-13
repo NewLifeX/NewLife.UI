@@ -7,7 +7,8 @@ namespace NewLife.UI.Hosting;
 
 /// <summary>交互宿主：把界面树、离屏宿主与窗口事件串成一条循环，供各平台窗口共用。
 /// 窗口只负责建窗、把指针与键盘原始消息转进来、把算好的帧贴出去，布局与重绘全部由这里驱动，
-/// 从而保证 Windows、Linux、macOS 上看到的是同一棵树、同一套外观</summary>
+/// 从而保证 Windows、Linux、macOS 上看到的是同一棵树、同一套外观；
+/// 纯绘制失效只重画脏区，并附带脏区像素供平台只回贴变化部分</summary>
 public sealed class InteractiveUiHost : IDisposable
 {
     private readonly OffscreenHost _host;
@@ -29,6 +30,12 @@ public sealed class InteractiveUiHost : IDisposable
 
     /// <summary>上回绘制后需要刷新的逻辑区域；空区域表示整窗</summary>
     public UiRect DirtyRegion { get; private set; } = UiRect.Empty;
+
+    /// <summary>脏区是否可能超出元素自身矩形（圆角、阴影、抗锯齿外扩）。
+    /// 为真时平台应整帧回贴，否则可以只回贴 <see cref="DirtyPixels"/></summary>
+    public Boolean DirtyUnsafe => _dirtyUnsafe;
+
+    private Boolean _dirtyUnsafe;
 
     /// <summary>当前持有键盘焦点的元素</summary>
     public UiElement? FocusedElement => _host.FocusedElement;
@@ -80,12 +87,52 @@ public sealed class InteractiveUiHost : IDisposable
 
         var width = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Width * _scaling));
         var height = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Height * _scaling));
-        if (_frame == null || _frame.Width != width || _frame.Height != height)
-            _frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);
+        var rebuilt = _frame == null || _frame.Width != width || _frame.Height != height;
+        if (rebuilt) _frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);
 
         _host.Update(_frame, Theme);
         DirtyRegion = _host.LastDirtyRegion;
+
+        // 布局变化或帧重建后整窗都可能变，平台必须整帧回贴；只有纯绘制失效才允许局部回贴
+        _dirtyUnsafe = rebuilt || _host.LastLayoutChanged || !_host.LastDirtySafe;
+        if (_dirtyUnsafe) DirtyRegion = UiRect.Empty;
+
         return _frame;
+    }
+
+    /// <summary>取脏区对应的设备像素，供平台只回贴变化部分；返回 null 表示需要整帧回贴</summary>
+    /// <param name="left">脏区左边界，设备像素</param>
+    /// <param name="top">脏区上边界，设备像素</param>
+    /// <param name="right">脏区右边界，设备像素</param>
+    /// <param name="bottom">脏区下边界，设备像素</param>
+    /// <returns>按行排列的 BGRA 像素，行跨距为 <paramref name="right"/> - <paramref name="left"/> 的四倍</returns>
+    public Byte[]? GetDirtyPixels(out Int32 left, out Int32 top, out Int32 right, out Int32 bottom)
+    {
+        left = top = right = bottom = 0;
+        if (_frame == null || DirtyUnsafe || DirtyRegion.IsEmpty) return null;
+
+        var stride = _frame.Stride;
+        var width = _frame.Width;
+        var height = _frame.Height;
+        var tile = DirtyRegion;
+        left = Math.Clamp((Int32)Math.Floor(tile.X * _scaling), 0, width);
+        top = Math.Clamp((Int32)Math.Floor(tile.Y * _scaling), 0, height);
+        right = Math.Clamp((Int32)Math.Ceiling(tile.Right * _scaling), 0, width);
+        bottom = Math.Clamp((Int32)Math.Ceiling(tile.Bottom * _scaling), 0, height);
+
+        // 裁剪后为空或几乎铺满整窗时，整帧回贴更划算
+        if (right <= left || bottom <= top) return null;
+        if ((right - left) * (bottom - top) > width * height * 9 / 10) return null;
+
+        var rowBytes = (right - left) * 4;
+        var pixels = new Byte[rowBytes * (bottom - top)];
+        var source = _frame.GetPixelSpan();
+        for (var y = top; y < bottom; y++)
+        {
+            source.Slice(y * stride + left * 4, rowBytes).CopyTo(pixels.AsSpan((y - top) * rowBytes, rowBytes));
+        }
+
+        return pixels;
     }
 
     /// <summary>只取当前帧、不做新一次合成；用于窗口请求重绘时直接贴图</summary>

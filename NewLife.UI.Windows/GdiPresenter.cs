@@ -30,7 +30,16 @@ public sealed class GdiPresenter : IDisposable
     /// <summary>把帧绘制到窗口</summary>
     /// <param name="frame">图像帧，像素格式必须为 BGRA32 或 RGBA32</param>
     /// <param name="targetDc">目标设备上下文，来自 WM_PAINT 的 HDC</param>
-    public unsafe void Present(ImageFrame frame, IntPtr targetDc)
+    public void Present(ImageFrame frame, IntPtr targetDc) => Present(frame, targetDc, 0, 0, frame?.Width ?? 0, frame?.Height ?? 0);
+
+    /// <summary>把帧的指定区域绘制到窗口，用于脏区局部回贴</summary>
+    /// <param name="frame">图像帧，像素格式必须为 BGRA32 或 RGBA32</param>
+    /// <param name="targetDc">目标设备上下文，来自 WM_PAINT 的 HDC</param>
+    /// <param name="left">区域左边界，设备像素</param>
+    /// <param name="top">区域上边界，设备像素</param>
+    /// <param name="right">区域右边界，设备像素</param>
+    /// <param name="bottom">区域下边界，设备像素</param>
+    public unsafe void Present(ImageFrame frame, IntPtr targetDc, Int32 left, Int32 top, Int32 right, Int32 bottom)
     {
         if (frame == null) throw new ArgumentNullException(nameof(frame));
         if (_hdc == IntPtr.Zero) throw new ObjectDisposedException(nameof(GdiPresenter));
@@ -40,31 +49,36 @@ public sealed class GdiPresenter : IDisposable
         var rect = new RECT();
         NativeMethods.GetClientRect(WindowHandle, out rect);
 
-        // DIB 自上而下，与 ImageFrame 的行序一致；先按源帧整行拷入共享内存 DIB，
-        // 再裁剪到客户区，窗口比帧小也不会因逐行错位而花屏
+        var x0 = Math.Clamp(left, 0, frame.Width);
+        var y0 = Math.Clamp(top, 0, frame.Height);
+        var x1 = Math.Clamp(right, x0, frame.Width);
+        var y1 = Math.Clamp(bottom, y0, frame.Height);
+        if (x1 <= x0 || y1 <= y0) return;
+
+        // DIB 自上而下，与 ImageFrame 的行序一致；只拷需要回贴的行，局部重绘不必搬整帧
         EnsureBitmap(frame.Width, frame.Height);
         if (_hBitmap == IntPtr.Zero) return;
 
         var stride = frame.Stride;
-        var rowBytes = frame.Width * 4;
+        var bytes = (x1 - x0) * 4;
         var swap = frame.Format == PixelFormat.Rgba32;
 
         // 源行够长、且源与目标跨距一致时整行直拷，否则退化为逐像素换序，避免越界读写
-        var direct = !swap && stride == _bitmapStride && stride >= rowBytes;
+        var direct = !swap && stride == _bitmapStride;
         fixed (Byte* source = frame.Data.Span)
         {
             var dest = (Byte*)_bits;
-            for (var y = 0; y < frame.Height; y++)
+            for (var y = y0; y < y1; y++)
             {
-                var src = source + y * stride;
-                var dst = dest + y * _bitmapStride;
+                var src = source + y * stride + x0 * 4;
+                var dst = dest + y * _bitmapStride + x0 * 4;
                 if (direct)
                 {
-                    Buffer.MemoryCopy(src, dst, _bitmapStride, rowBytes);
+                    Buffer.MemoryCopy(src, dst, _bitmapStride, bytes);
                 }
                 else
                 {
-                    for (var x = 0; x < rowBytes; x += 4)
+                    for (var x = 0; x < bytes; x += 4)
                     {
                         dst[x + 0] = src[x + 2];
                         dst[x + 1] = src[x + 1];
@@ -75,7 +89,11 @@ public sealed class GdiPresenter : IDisposable
             }
         }
 
-        NativeMethods.BitBlt(targetDc, 0, 0, Math.Min(rect.Width, frame.Width), Math.Min(rect.Height, frame.Height), _hdc, 0, 0, NativeMethods.SRCCOPY);
+        var width = Math.Min(rect.Width, x1) - x0;
+        var height = Math.Min(rect.Height, y1) - y0;
+        if (width <= 0 || height <= 0) return;
+
+        NativeMethods.BitBlt(targetDc, x0, y0, width, height, _hdc, x0, y0, NativeMethods.SRCCOPY);
     }
 
     /// <summary>释放 GDI 资源</summary>
