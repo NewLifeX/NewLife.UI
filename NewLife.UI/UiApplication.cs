@@ -34,6 +34,23 @@ public sealed class UiApplication : IDisposable
         ApplyStyleTo(Root, sheet);
     }
 
+    /// <summary>把焦点移交给指定元素</summary>
+    /// <param name="element">目标元素，传 null 表示清除焦点</param>
+    public void Focus(UiElement? element) => _host.Focus(element);
+
+    /// <summary>当前持有键盘焦点的元素</summary>
+    public UiElement? FocusedElement => _host.FocusedElement;
+
+    /// <summary>按 Tab 顺序移动焦点</summary>
+    /// <param name="backward">是否反向（Shift+Tab）</param>
+    /// <returns>新的焦点元素</returns>
+    public UiElement? MoveFocus(Boolean backward = false) => _host.MoveFocus(backward);
+
+    /// <summary>调度一次完整帧：按需布局，再合成到目标帧；窗口与离屏测试都走这一条路径</summary>
+    /// <param name="frame">目标帧</param>
+    /// <returns>本次是否真正重绘</returns>
+    public Boolean Update(Imaging.ImageFrame frame) => _host.Update(frame, Theme);
+
     /// <summary>请求一次布局</summary>
     public void RequestLayout() => _host.RequestLayout();
 
@@ -51,10 +68,32 @@ public sealed class UiApplication : IDisposable
     /// <param name="frame">目标帧</param>
     public void Render(Imaging.ImageFrame frame) => _host.Render(frame, Theme);
 
-    /// <summary>派发输入事件</summary>
+    /// <summary>派发输入事件。键盘事件按焦点元素派发并向上冒泡；指针事件按命中元素派发</summary>
     /// <param name="e">输入事件</param>
     /// <returns>命中的元素</returns>
-    public UiElement? Dispatch(Input.UiInputEvent e) => Input.UiInputRouter.Dispatch(Root, e);
+    public UiElement? Dispatch(Input.UiInputEvent e)
+    {
+        if (e == null) return null;
+
+        if (e.Type is Input.UiInputEventType.KeyDown or Input.UiInputEventType.KeyUp or Input.UiInputEventType.TextInput)
+        {
+            // Tab 在焦点体系内拦截，不再往下传，避免控件重复处理
+            if (e.Type == Input.UiInputEventType.KeyDown && e.KeyCode == 9)
+            {
+                MoveFocus(e.IsShiftDown);
+                e.Handled = true;
+                return FocusedElement;
+            }
+
+            var focused = _host.FocusedElement;
+            if (focused == null) return null;
+
+            Input.UiInputRouter.RaiseBubble(focused, e);
+            return focused;
+        }
+
+        return Input.UiInputRouter.Dispatch(Root, e);
+    }
 
     /// <inheritdoc/>
     public void Dispose() { }

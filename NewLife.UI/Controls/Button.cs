@@ -1,3 +1,5 @@
+using NewLife.Imaging.Drawing;
+
 namespace NewLife.UI.Controls;
 
 /// <summary>按钮，鼠标左键在按钮内抬起视为一次点击</summary>
@@ -8,6 +10,12 @@ public class Button : InteractiveControl
 
     /// <summary>点击事件</summary>
     public event EventHandler? Click;
+
+    /// <summary>按钮主色；为空时跟随主题强调色</summary>
+    public ImageColor? Accent { get; set; }
+
+    /// <summary>按钮文字色；为空时跟随主题强调前景色</summary>
+    public ImageColor? AccentForeground { get; set; }
 
     /// <summary>按钮高度，逻辑像素</summary>
     public Double MinHeight { get; set; } = 32;

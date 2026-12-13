@@ -85,6 +85,16 @@ public readonly record struct UiRect(Double X, Double Y, Double Width, Double He
     }
 }
 
+/// <summary>排列方向，堆叠容器与列表共同使用</summary>
+public enum UiOrientation
+{
+    /// <summary>水平排列</summary>
+    Horizontal,
+
+    /// <summary>垂直排列</summary>
+    Vertical,
+}
+
 /// <summary>四边内边距</summary>
 /// <param name="Left">左</param>
 /// <param name="Top">上</param>

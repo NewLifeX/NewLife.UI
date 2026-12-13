@@ -1,3 +1,4 @@
+using NewLife.Imaging.Drawing;
 using NewLife.UI.Layout;
 
 namespace NewLife.UI.Controls;
@@ -12,8 +13,35 @@ public abstract class Control : UiElement
     /// <summary>内边距</summary>
     public UiThickness Padding { get; set; }
 
+    /// <summary>主轴拉伸权重；大于 0 时按权重瓜分主轴剩余空间</summary>
+    public Double Grow { get; set; }
+
+    /// <summary>停靠位置；配合 <see cref="DockPanel"/> 使用，默认不参与停靠</summary>
+    public UiDock Dock { get; set; }
+
     /// <summary>布局范围，由父容器在 Arrange 阶段写入</summary>
     public UiRect LayoutSlot { get; internal set; }
+
+    /// <summary>是否参与 Tab 焦点导航；面板、标签等非交互控件默认不参与</summary>
+    public Boolean Focusable { get; set; }
+
+    /// <summary>背景色；为空表示透明，由父容器底色透出</summary>
+    public ImageColor? Background { get; set; }
+
+    /// <summary>背景圆角半径，单位逻辑像素；小于 1 时为直角</summary>
+    public Double CornerRadius { get; set; }
+
+    /// <summary>边框颜色；为空表示不画边框</summary>
+    public ImageColor? BorderBrush { get; set; }
+
+    /// <summary>边框线宽，单位逻辑像素；为 0 或 <see cref="BorderBrush"/> 为空时不画</summary>
+    public Double BorderThickness { get; set; }
+
+    /// <summary>是否可用；不可用时命中测试跳过它，绘制按禁用态处理</summary>
+    public virtual Boolean IsEnabled { get; set; } = true;
+
+    /// <summary>文本颜色；为空时跟随主题</summary>
+    public ImageColor? Foreground { get; set; }
     #endregion
 
     #region 布局

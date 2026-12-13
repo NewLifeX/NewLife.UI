@@ -46,15 +46,29 @@ public static class UiFontProbe
             _ => [],
         };
 
+        return Load(candidates, size, null);
+    }
+
+    /// <summary>按给定路径列表加载字体集合，供宿主指定自有字体或测试注入</summary>
+    /// <param name="paths">字体文件路径，按顺序尝试，缺失或解析失败自动跳过</param>
+    /// <param name="size">字号，逻辑像素</param>
+    /// <param name="register">每加载成功一个字体就回调一次，可为空</param>
+    /// <returns>字体集合；一个都没加载成功时返回 null</returns>
+    public static RenderFontCollection? Load(IEnumerable<String> paths, Double size, Action<RenderFont>? register)
+    {
+        if (paths == null) throw new ArgumentNullException(nameof(paths));
+
         var list = new List<RenderFont>();
-        foreach (var path in candidates)
+        foreach (var path in paths)
         {
-            if (!File.Exists(path)) continue;
+            if (path.IsNullOrEmpty() || !File.Exists(path)) continue;
 
             try
             {
                 // TTC 集合暂按第一个字体读取；字体族选择留给后续按书写系统补全
-                list.Add(RenderFont.FromFile(path, (Single)size));
+                var font = RenderFont.FromFile(path, (Single)size);
+                list.Add(font);
+                register?.Invoke(font);
             }
             catch
             {

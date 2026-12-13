@@ -1,30 +1,23 @@
 namespace NewLife.UI.Controls;
 
-/// <summary>排列方向</summary>
-public enum UiOrientation
-{
-    /// <summary>水平排列</summary>
-    Horizontal,
-
-    /// <summary>垂直排列</summary>
-    Vertical,
-}
-
 /// <summary>纵向或横向堆叠容器</summary>
 public class StackPanel : Panel
 {
     /// <summary>排列方向，默认纵向</summary>
-    public UiOrientation Orientation { get; set; } = UiOrientation.Vertical;
+    public Layout.UiOrientation Orientation { get; set; } = Layout.UiOrientation.Vertical;
 
     /// <summary>子元素之间的间距，单位逻辑像素</summary>
     public Double Spacing { get; set; }
+
+    /// <summary>横向拉伸权重；大于 0 时按权重瓜分主轴剩余空间</summary>
+    public Double Grow { get; set; }
 
     /// <summary>按排列方向累加子元素尺寸</summary>
     /// <param name="available">可用尺寸</param>
     /// <returns>内容尺寸</returns>
     protected override Layout.UiSize MeasureCore(Layout.UiSize available)
     {
-        var horizontal = Orientation == UiOrientation.Horizontal;
+        var horizontal = Orientation == Layout.UiOrientation.Horizontal;
         var width = 0d;
         var height = 0d;
         var count = 0;
@@ -53,29 +46,55 @@ public class StackPanel : Panel
             else height += Spacing * (count - 1);
         }
 
+        // 主轴上存在拉伸子元素时铺满可用空间，否则按内容自适应
+        if (Grow > 0)
+        {
+            if (horizontal && !available.IsWidthInfinite) width = Math.Max(width, available.Width);
+            if (!horizontal && !available.IsHeightInfinite) height = Math.Max(height, available.Height);
+        }
+
         return new Layout.UiSize(width, height);
     }
 
-    /// <summary>沿排列方向依次排布子元素</summary>
+    /// <summary>沿排列方向依次排布子元素，多余主轴空间按 Grow 权重分配</summary>
     /// <param name="rect">可用矩形</param>
     protected override void ArrangeCore(Layout.UiRect rect)
     {
-        var horizontal = Orientation == UiOrientation.Horizontal;
-        var offset = 0d;
+        var horizontal = Orientation == Layout.UiOrientation.Horizontal;
+        var extent = horizontal ? rect.Width : rect.Height;
 
+        // 先把本轮测量的期望尺寸缓存下来：Arrange 内部会重新测量子元素并覆盖 DesiredSize
+        var sizes = new List<(Control Control, Double Size)>(Children.Count);
+        var used = 0d;
+        var grow = 0d;
         foreach (var child in Children)
         {
             if (child is not Control control) continue;
 
+            var size = horizontal ? control.DesiredSize.Width : control.DesiredSize.Height;
+            sizes.Add((control, size));
+            used += size;
+            grow += Math.Max(0, control.Grow);
+        }
+        if (sizes.Count > 1) used += Spacing * (sizes.Count - 1);
+
+        var spare = grow > 0 ? Math.Max(0, extent - used) : 0;
+        var offset = 0d;
+
+        foreach (var (control, size) in sizes)
+        {
+            var extra = grow > 0 ? spare * Math.Max(0, control.Grow) / grow : 0;
+            var length = size + extra;
+
             if (horizontal)
             {
-                control.Arrange(new Layout.UiRect(rect.X + offset, rect.Y, control.DesiredSize.Width, rect.Height));
-                offset += control.DesiredSize.Width + Spacing;
+                control.Arrange(new Layout.UiRect(rect.X + offset, rect.Y, length, rect.Height));
+                offset += length + Spacing;
             }
             else
             {
-                control.Arrange(new Layout.UiRect(rect.X, rect.Y + offset, rect.Width, control.DesiredSize.Height));
-                offset += control.DesiredSize.Height + Spacing;
+                control.Arrange(new Layout.UiRect(rect.X, rect.Y + offset, rect.Width, length));
+                offset += length + Spacing;
             }
         }
     }

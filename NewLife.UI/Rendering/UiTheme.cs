@@ -12,6 +12,9 @@ public sealed record UiTheme
     /// <summary>控件默认背景色</summary>
     public ImageColor Surface { get; set; } = ImageColor.FromRgb(0xFF, 0xFF, 0xFF);
 
+    /// <summary>悬停态背景色，列表项、可点击区域使用</summary>
+    public ImageColor Hover { get; set; } = ImageColor.FromRgb(0xEA, 0xEA, 0xEA);
+
     /// <summary>主文字颜色</summary>
     public ImageColor Foreground { get; set; } = ImageColor.FromRgb(0x1F, 0x1F, 0x1F);
 
@@ -50,5 +53,6 @@ public sealed record UiTheme
         MutedForeground = ImageColor.FromRgb(0xA0, 0xA0, 0xA0),
         Accent = ImageColor.FromRgb(0x2B, 0x88, 0xD8),
         Border = ImageColor.FromRgb(0x3D, 0x3D, 0x3D),
+        Hover = ImageColor.FromRgb(0x3A, 0x3A, 0x3A),
     };
 }

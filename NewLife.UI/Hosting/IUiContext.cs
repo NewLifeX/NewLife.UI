@@ -18,6 +18,10 @@ public interface IUiContext
     /// <param name="flags">失效类型</param>
     void RequestInvalidate(UiElement element, UiInvalidation flags);
 
+    /// <summary>焦点请求，由界面上下文（宿主）实现；是否真的变化由 <see cref="IUiFocusScope.Focus"/> 返回</summary>
+    /// <param name="element">目标元素</param>
+    void Focus(UiElement? element);
+
     /// <summary>当前逻辑像素尺寸</summary>
     UiSize ClientSize { get; }
 

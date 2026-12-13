@@ -5,11 +5,14 @@ namespace NewLife.UI.Hosting;
 
 /// <summary>离屏界面宿主：驱动界面树完成测量、排布与合成，把结果画进图像帧。
 /// 平台后端（窗口、截图、自动化测试）复用同一实现，保证"界面树 → 像素"只有一条路径</summary>
-public sealed class OffscreenHost : IUiContext
+public sealed class OffscreenHost : IUiContext, IUiFocusScope
 {
     #region 属性
     /// <summary>根元素</summary>
     public UiElement Root { get; }
+
+    /// <summary>当前持有键盘焦点的元素</summary>
+    public UiElement? FocusedElement { get; private set; }
 
     /// <summary>当前逻辑像素尺寸</summary>
     public UiSize ClientSize { get; private set; }
@@ -22,6 +25,9 @@ public sealed class OffscreenHost : IUiContext
 
     /// <summary>本帧收到过绘制失效请求</summary>
     public Boolean RenderRequested { get; private set; }
+
+    /// <summary>最近一帧需要重绘的区域（窗口逻辑像素）。空区域表示整窗重绘</summary>
+    public UiRect DirtyRegion { get; private set; } = UiRect.Empty;
     #endregion
 
     #region 构造
@@ -61,6 +67,21 @@ public sealed class OffscreenHost : IUiContext
         LayoutRequested = false;
     }
 
+    /// <summary>驱动一次完整帧：需要时布局，然后按脏区绘制</summary>
+    /// <param name="frame">目标帧</param>
+    /// <param name="theme">绘制主题</param>
+    /// <returns>本次是否真正发生了绘制</returns>
+    public Boolean Update(Imaging.ImageFrame frame, UiTheme theme)
+    {
+        if (frame == null) throw new ArgumentNullException(nameof(frame));
+        if (theme == null) throw new ArgumentNullException(nameof(theme));
+
+        var painted = LayoutRequested || RenderRequested;
+        RunLayout();
+        Render(frame, theme);
+        return painted;
+    }
+
     /// <summary>把界面树合成为图像帧；调用前应先执行 <see cref="RunLayout"/></summary>
     /// <param name="frame">目标帧，尺寸应与客户区按缩放换算后一致</param>
     /// <param name="theme">绘制主题</param>
@@ -70,8 +91,9 @@ public sealed class OffscreenHost : IUiContext
         if (theme == null) throw new ArgumentNullException(nameof(theme));
 
         var compositor = new UiCompositor(frame, theme, (Single)Scaling);
-        compositor.Draw(Root);
+        compositor.Draw(Root, DirtyRegion);
         RenderRequested = false;
+        DirtyRegion = UiRect.Empty;
     }
 
     /// <summary>请求重新布局</summary>
@@ -81,18 +103,78 @@ public sealed class OffscreenHost : IUiContext
         Root.Invalidate(UiInvalidation.Measure);
     }
 
-    /// <summary>请求重绘指定区域</summary>
+    /// <summary>请求重绘指定区域，多个区域按并集累积；布局与绘制都会清空脏区</summary>
     /// <param name="element">变化元素</param>
-    /// <param name="region">重绘区域</param>
-    public void RequestRender(UiElement element, UiRect region) => RenderRequested = true;
+    /// <param name="region">重绘区域，窗口逻辑像素</param>
+    public void RequestRender(UiElement element, UiRect region)
+    {
+        RenderRequested = true;
+        DirtyRegion = DirtyRegion.Union(region);
+    }
 
-    /// <summary>元素失效通知</summary>
+    /// <summary>元素失效通知。布局类失效会让脏区扩为整窗，纯绘制失效按元素当前矩形累积</summary>
     /// <param name="element">失效元素</param>
     /// <param name="flags">失效类型</param>
     public void RequestInvalidate(UiElement element, UiInvalidation flags)
     {
-        if ((flags & (UiInvalidation.Measure | UiInvalidation.Arrange)) != 0) LayoutRequested = true;
+        if ((flags & (UiInvalidation.Measure | UiInvalidation.Arrange)) != 0)
+        {
+            LayoutRequested = true;
+            DirtyRegion = UiRect.Empty;
+        }
         if ((flags & UiInvalidation.Render) != 0) RenderRequested = true;
+
+        if (LayoutRequested || !RenderRequested || element == null) return;
+
+        // 只有绘制失效时按元素窗口矩形累积脏区；布局失效后整窗重绘，无需再算
+        var rect = element.GetBoundsInWindow();
+        if (!rect.IsEmpty) DirtyRegion = DirtyRegion.Union(rect);
+    }
+
+    /// <summary>显式实现焦点请求，避免与 <see cref="IUiFocusScope.FocusElement"/> 的返回值冲突</summary>
+    /// <param name="element">目标元素</param>
+    void IUiContext.Focus(UiElement? element) => Focus(element);
+
+    /// <summary>把焦点移交给指定元素；旧焦点与新焦点都会重绘。同时满足 <see cref="IUiContext.Focus"/> 与 <see cref="IUiFocusScope.FocusElement"/></summary>
+    /// <param name="element">目标元素，传 null 表示清除焦点</param>
+    /// <returns>焦点真的发生变化时为真</returns>
+    public Boolean Focus(UiElement? element)
+    {
+        if (ReferenceEquals(FocusedElement, element)) return false;
+
+        var old = FocusedElement;
+        FocusedElement = element;
+        old?.Invalidate(UiInvalidation.Render);
+        element?.Invalidate(UiInvalidation.Render);
+        return true;
+    }
+
+    /// <summary>显式实现焦点作用域，避免与 <see cref="IUiContext.Focus"/> 的返回值冲突</summary>
+    /// <param name="element">目标元素</param>
+    /// <returns>焦点真的发生变化时为真</returns>
+    Boolean IUiFocusScope.FocusElement(UiElement? element) => Focus(element);
+
+    /// <summary>按 Tab 顺序在可聚焦元素之间移动焦点；顺序为父元素在子元素之前的深度优先次序</summary>
+    /// <param name="backward">是否反向（Shift+Tab）</param>
+    /// <returns>新的焦点元素</returns>
+    public UiElement? MoveFocus(Boolean backward = false)
+    {
+        var candidates = new List<UiElement>();
+        CollectFocusable(Root, candidates);
+        if (candidates.Count == 0)
+        {
+            Focus(null);
+            return null;
+        }
+
+        var index = FocusedElement == null ? -1 : candidates.IndexOf(FocusedElement);
+        var next = index < 0
+            ? (backward ? candidates.Count - 1 : 0)
+            : (index + (backward ? -1 : 1) + candidates.Count) % candidates.Count;
+
+        var target = candidates[next];
+        Focus(target);
+        return target;
     }
     #endregion
 
@@ -101,6 +183,17 @@ public sealed class OffscreenHost : IUiContext
     {
         element.Context = this;
         foreach (var child in element.Children) Attach(child);
+    }
+
+    /// <summary>深度优先收集可聚焦元素：可见、可用且允许聚焦</summary>
+    private static void CollectFocusable(UiElement element, List<UiElement> list)
+    {
+        if (!element.IsLayoutVisible) return;
+
+        // 容器自身若可聚焦排在子元素之前，与常见桌面框架的 Tab 次序一致
+        if (element is Controls.Control { Focusable: true, IsEnabled: true }) list.Add(element);
+
+        foreach (var child in element.Children) CollectFocusable(child, list);
     }
     #endregion
 }

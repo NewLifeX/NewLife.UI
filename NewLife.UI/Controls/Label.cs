@@ -1,10 +1,21 @@
+using NewLife.Imaging.Drawing;
+
 namespace NewLife.UI.Controls;
 
-/// <summary>文字标签</summary>
+/// <summary>文字标签，可选自绘背景与圆角，便于做标题条、状态徽章与提示块</summary>
 public class Label : Control
 {
     /// <summary>显示文本</summary>
     public String Text { get; set; } = "";
+
+    /// <summary>背景色；为空表示透明，露出父级底色</summary>
+    public ImageColor? Background { get; set; }
+
+    /// <summary>文字颜色；为空时跟随主题的前景色</summary>
+    public ImageColor? Foreground { get; set; }
+
+    /// <summary>背景圆角半径，单位逻辑像素</summary>
+    public Double CornerRadius { get; set; } = 4;
 
     /// <summary>按文本长度估算内容宽度，高度取字号</summary>
     /// <param name="available">可用尺寸</param>
@@ -15,6 +26,9 @@ public class Label : Control
         // 汉字按一个字宽、拉丁字符按半个字宽估算，真实度量在接入字体后由 Imaging 文本排版提供
         var width = 0d;
         foreach (var c in Text) width += c > 0x2E80 ? size : size * 0.5;
+
+        // 自绘背景时补上左右留白，避免文字贴着边框
+        if (Background != null) width += Padding.Horizontal > 0 ? Padding.Horizontal : size;
         return new Layout.UiSize(Math.Min(width, available.Width), size * 1.4);
     }
 

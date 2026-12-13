@@ -27,6 +27,7 @@ public class Grid : Panel
         var cellWidth = Double.IsFinite(available.Width) ? Math.Max(0, (available.Width - ColumnSpacing * (columns - 1)) / columns) : Double.PositiveInfinity;
         var width = 0d;
         var height = 0d;
+        var rowHeight = 0d;
         var index = 0;
 
         foreach (var child in Children)
@@ -35,12 +36,22 @@ public class Grid : Panel
 
             var size = control.Measure(new UiSize(cellWidth, Double.PositiveInfinity));
             width = Math.Max(width, size.Width);
-            if (index % columns == columns - 1) height += size.Height + RowSpacing;
+            rowHeight = Math.Max(rowHeight, size.Height);
+
+            // 行高取本行最高的子元素，换行时累加到总高
+            if (index % columns == columns - 1)
+            {
+                height += rowHeight + RowSpacing;
+                rowHeight = 0;
+            }
             index++;
         }
 
-        var rows = Math.Max(1, Rows > 0 ? Rows : (index + columns - 1) / columns);
-        return new UiSize(width * columns + ColumnSpacing * (columns - 1), height > 0 ? height - RowSpacing : rows * 0);
+        // 最后一行没有凑满列数时也要计入高度
+        if (rowHeight > 0) height += rowHeight + RowSpacing;
+        if (height > 0) height -= RowSpacing;
+
+        return new UiSize(width * columns + ColumnSpacing * (columns - 1), height);
     }
 
     /// <summary>按均分格子排布子元素</summary>

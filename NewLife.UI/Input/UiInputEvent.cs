@@ -68,6 +68,12 @@ public sealed class UiInputEvent
     /// <summary>虚拟键码或字符编码</summary>
     public Int32 KeyCode { get; init; }
 
+    /// <summary>是否按下 Shift，用于扩展选区</summary>
+    public Boolean IsShiftDown { get; init; }
+
+    /// <summary>是否按下 Ctrl，用于快捷键组合</summary>
+    public Boolean IsControlDown { get; init; }
+
     /// <summary>文本内容，仅 <see cref="UiInputEventType.TextInput"/> 使用</summary>
     public String? Text { get; init; }
 
@@ -82,6 +88,16 @@ public sealed class UiInputEvent
     /// <returns>输入事件</returns>
     public static UiInputEvent Pointer(UiInputEventType type, Double x, Double y, UiPointerButton button = UiPointerButton.None) =>
         new() { Type = type, X = x, Y = y, Button = button };
+
+    /// <summary>创建键盘事件，坐标沿用焦点元素的中心，便于既有冒泡逻辑复用</summary>
+    /// <param name="type">事件类型，按键或文本输入</param>
+    /// <param name="keyCode">虚拟键码</param>
+    /// <param name="text">文本输入内容</param>
+    /// <param name="shift">是否按下 Shift</param>
+    /// <param name="control">是否按下 Ctrl</param>
+    /// <returns>输入事件</returns>
+    public static UiInputEvent Key(UiInputEventType type, Int32 keyCode, String? text = null, Boolean shift = false, Boolean control = false) =>
+        new() { Type = type, KeyCode = keyCode, Text = text, IsShiftDown = shift, IsControlDown = control };
 }
 
 /// <summary>命中测试结果</summary>
