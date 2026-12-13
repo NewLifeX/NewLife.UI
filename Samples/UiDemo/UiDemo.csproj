@@ -1,14 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- 统一跨平台样例：打开真实窗口展示同一棵界面树；无头模式（once/png 参数）供 CI 校验 -->
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net8.0;net8.0-windows;net10.0;net10.0-windows</TargetFrameworks>
     <OutputPath>..\..\Bin\UiDemo</OutputPath>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\NewLife.UI\NewLife.UI.csproj" />
+    <ProjectReference Include="..\UiDemo.Shared\UiDemo.Shared.csproj" />
+  </ItemGroup>
+
+  <!-- Windows 目标引入桌面窗口后端；其余目标用 Linux 后端 -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <ProjectReference Include="..\..\NewLife.UI.Windows\NewLife.UI.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'">
+    <ProjectReference Include="..\..\NewLife.UI.Linux\NewLife.UI.Linux.csproj" />
   </ItemGroup>
 
 </Project>
