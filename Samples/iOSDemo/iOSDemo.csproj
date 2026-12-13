@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.newlifex.ui.iosdemo</ApplicationId>
+    <ApplicationTitle>NewLife.UI iOS</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <OutputPath>..\..\Bin\iOSDemo</OutputPath>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\NewLife.UI\NewLife.UI.csproj" />
+    <ProjectReference Include="..\..\NewLife.UI.iOS\NewLife.UI.iOS.csproj" />
+  </ItemGroup>
+</Project>
