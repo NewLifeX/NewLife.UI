@@ -46,6 +46,53 @@ public static class UiFontLibrary
         }
     }
 
+    /// <summary>判断字体文件是否含 TrueType 轮廓（glyf/loca）。CFF 轮廓（OTTO/Type1）当前渲染器不支持，
+    /// 调用方可据此改走平台栅格化，而不是直接得到缺字形方框</summary>
+    /// <param name="path">字体文件路径</param>
+    /// <returns>含 TrueType 轮廓为真；文件缺失或无法解析时为否</returns>
+    public static Boolean HasTrueTypeOutlines(String path)
+    {
+        if (String.IsNullOrEmpty(path)) return false;
+
+        try
+        {
+            if (!File.Exists(path)) return false;
+
+            var data = File.ReadAllBytes(path);
+            if (data.Length < 12) return false;
+
+            // TTC 集合按首面判断：面之间共享轮廓表类型
+            // TTC 头为 ttcf + 版本(4) + 面数(4)，第一个面的偏移在第 12 字节；普通字体面目录从 0 开始
+            var faceOffset = IsCollection(data) ? (Int32)ReadUInt32(data, 12) : 0;
+            if (faceOffset < 0 || faceOffset + 12 > data.Length) return false;
+
+            return HasTable(data, faceOffset, "glyf") && HasTable(data, faceOffset, "loca");
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>判断指定面是否含有某张表</summary>
+    /// <param name="data">字体数据</param>
+    /// <param name="faceOffset">面目录偏移</param>
+    /// <param name="tag">表名，4 个 ASCII 字符</param>
+    /// <returns>存在为真</returns>
+    private static Boolean HasTable(Byte[] data, Int32 faceOffset, String tag)
+    {
+        var count = (data[faceOffset + 4] << 8) | data[faceOffset + 5];
+        for (var i = 0; i < count; i++)
+        {
+            var p = faceOffset + 12 + i * 16;
+            if (p + 4 > data.Length) return false;
+
+            if (data[p] == tag[0] && data[p + 1] == tag[1] && data[p + 2] == tag[2] && data[p + 3] == tag[3]) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>最近一次加载失败的原因，便于诊断</summary>
     public static String? LastError { get; private set; }
 

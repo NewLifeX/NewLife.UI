@@ -66,6 +66,48 @@ public static class UiFontProbe
         return Load(ordered, size, null);
     }
 
+    /// <summary>找出带汉字字形、但轮廓类型当前渲染器无法解析的字体。
+    /// 这类字体需要调用方改走平台栅格化，否则只能得到缺字形方框</summary>
+    /// <param name="paths">待检查字体路径，默认取当前平台候选项</param>
+    /// <returns>需要平台栅格化的字体路径</returns>
+    public static IReadOnlyList<String> FindPlatformOnlyFonts(IEnumerable<String>? paths = null)
+    {
+        var candidates = paths ?? Environment.OSVersion.Platform switch
+        {
+            PlatformID.Win32NT => _windowsFonts,
+            PlatformID.MacOSX => _macFonts,
+            PlatformID.Unix when IsAndroid() => _androidFonts,
+            PlatformID.Unix => _linuxFonts,
+            _ => [],
+        };
+
+        var result = new List<String>();
+        foreach (var path in candidates)
+        {
+            if (path.IsNullOrEmpty() || !File.Exists(path)) continue;
+
+            // 只有"渲染器不支持其轮廓"才需要降级；有 glyf/loca 的字体正常走托管渲染
+            if (!HasTrueTypeOutlinesOrUnknown(path)) result.Add(path);
+        }
+
+        return result;
+    }
+
+    /// <summary>字体是否含 glyf/loca 轮廓；无法判断时按含轮廓处理，避免误降级</summary>
+    /// <param name="path">字体路径</param>
+    /// <returns>含 TrueType 轮廓为真</returns>
+    private static Boolean HasTrueTypeOutlinesOrUnknown(String path)
+    {
+        try
+        {
+            return UiFontLibrary.HasTrueTypeOutlines(path);
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
     /// <summary>判断字体是否含有汉字字形，用于把中文字体排在前面</summary>
     /// <param name="path">字体路径</param>
     /// <returns>含汉字字形为真</returns>
