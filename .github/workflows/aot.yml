@@ -1,0 +1,54 @@
+name: aot
+
+# AOT 与裁剪分析：主包与平台包面向 net10.0 发布，检查 IL 告警为 0，
+# 再用 NativeAOT 发布离屏渲染样例，验证界面树与光栅在裁剪后仍可运行。
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'NewLife.UI/**'
+      - 'NewLife.UI.Windows/**'
+      - 'NewLife.UI.Linux/**'
+      - 'Samples/UiDemo/**'
+      - '.github/workflows/aot.yml'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'NewLife.UI/**'
+      - 'NewLife.UI.Windows/**'
+      - 'NewLife.UI.Linux/**'
+      - 'Samples/UiDemo/**'
+      - '.github/workflows/aot.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aot-analyze:
+    name: aot-analyze (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-latest, ubuntu-latest ]
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup dotNET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          8.x
+          10.x
+    - name: Restore
+      run: dotnet restore Samples/UiDemo/UiDemo.csproj
+    - name: Publish NativeAOT
+      run: dotnet publish Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -r ${{ runner.os == 'Windows' && 'win-x64' || 'linux-x64' }} -p:PublishAot=true -o out/aot
+    - name: Run AOT binary
+      shell: pwsh
+      run: |
+        $exe = if ($env:RUNNER_OS -eq 'Windows') { 'out/aot/UiDemo.exe' } else { 'out/aot/UiDemo' }
+        & $exe
+        if ($LASTEXITCODE -ne 0) { throw "AOT binary exited with $LASTEXITCODE" }

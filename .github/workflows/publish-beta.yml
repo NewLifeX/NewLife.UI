@@ -1,0 +1,53 @@
+name: publish-beta
+
+# master 主包变更后自动发布预发布版本到 GitHub Packages 与 NuGet.org。
+# 版本后缀带时间戳，便于并行验证多个提交。
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'NewLife.UI/**'
+      - 'NewLife.UI.Windows/**'
+      - 'NewLife.UI.Linux/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  build-publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup dotNET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          8.x
+          10.x
+    - name: Restore
+      run: |
+        dotnet restore NewLife.UI/NewLife.UI.csproj
+        dotnet restore NewLife.UI.Windows/NewLife.UI.Windows.csproj
+        dotnet restore NewLife.UI.Linux/NewLife.UI.Linux.csproj
+    - name: Pack beta
+      shell: pwsh
+      run: |
+        $suffix = (Get-Date).ToUniversalTime().AddHours(8).ToString('yyyy.MMdd-HHmm') + '-beta'
+        dotnet pack --no-restore --version-suffix $suffix -c Release -o out NewLife.UI/NewLife.UI.csproj
+        dotnet pack --no-restore --version-suffix $suffix -c Release -o out NewLife.UI.Windows/NewLife.UI.Windows.csproj
+        dotnet pack --no-restore --version-suffix $suffix -c Release -o out NewLife.UI.Linux/NewLife.UI.Linux.csproj
+    - name: NuGet login (OIDC)
+      id: nuget-login
+      continue-on-error: true
+      uses: NuGet/login@v1
+      with:
+        user: BigStone
+    - name: Publish
+      run: |
+        dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
+        dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY || secrets.nugetKey }}

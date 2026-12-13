@@ -1,0 +1,158 @@
+name: publish
+
+# 正式发版：推送 v 前缀标签（如 v1.0.2026.1214）触发。
+# 一次完成：校验版本 → 打包 → 本地消费端冒烟 → 推送 GitHub Packages 与 NuGet.org → 创建 GitHub Release。
+# Release 说明取自 Doc/ChangeLog.md 中与标签同号的版本段落；找不到时使用 GitHub 自动生成说明。
+# 手工触发（workflow_dispatch）只发包，不创建 Release。
+on:
+  push:
+    tags: [ v* ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  build-publish:
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup dotNET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          8.x
+          10.x
+    - name: Verify tag matches VersionPrefix
+      if: startsWith(github.ref, 'refs/tags/')
+      shell: pwsh
+      run: |
+        $tag = $env:GITHUB_REF_NAME.Substring(1)
+        $prefix = (Select-String -Path NewLife.UI/NewLife.UI.csproj -Pattern '<VersionPrefix>([^<]+)</VersionPrefix>' | Select-Object -First 1).Matches[0].Groups[1].Value
+        Write-Host "tag=$tag VersionPrefix=$prefix"
+        if (-not $tag.StartsWith("$prefix.")) {
+          Write-Error "标签 $tag 与 csproj VersionPrefix $prefix 不一致"
+          exit 1
+        }
+    - name: Get Version
+      shell: pwsh
+      run: |
+        if ($env:GITHUB_REF_TYPE -eq 'tag') {
+          $tag = $env:GITHUB_REF_NAME.Substring(1)
+          $prefix = (Select-String -Path NewLife.UI/NewLife.UI.csproj -Pattern '<VersionPrefix>([^<]+)</VersionPrefix>' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $version = $tag.Substring($prefix.Length + 1)
+        } else {
+          $version = (Get-Date).ToUniversalTime().AddHours(8).ToString('yyyy.MMdd')
+        }
+        "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+        Write-Host "版本后缀 = $version"
+    - name: Restore
+      run: dotnet restore NewLife.UI.slnx
+    - name: Pack
+      run: |
+        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI/NewLife.UI.csproj
+        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Windows/NewLife.UI.Windows.csproj
+        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Linux/NewLife.UI.Linux.csproj
+        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Desktop/NewLife.UI.Desktop.csproj
+    - name: Package consumer smoke
+      shell: pwsh
+      run: |
+        $pkg = Get-ChildItem out/NewLife.UI.[0-9]*.nupkg | Select-Object -First 1
+        $ver = $pkg.BaseName.Substring('NewLife.UI.'.Length)
+        Write-Host "本地包版本 = $ver"
+        $dir = Join-Path $env:RUNNER_TEMP 'consumer'
+        Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        Set-Location $dir
+        dotnet new console -o app | Out-Null
+        Set-Location app
+        @"
+        <?xml version="1.0" encoding="utf-8"?>
+        <configuration>
+          <packageSources>
+            <clear />
+            <add key="local" value="$($env:GITHUB_WORKSPACE)/out" />
+            <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+          </packageSources>
+        </configuration>
+        "@ | Out-File NuGet.config -Encoding utf8
+        dotnet add package NewLife.UI --version $ver | Out-Null
+        @"
+        using NewLife.UI.Controls;
+        using NewLife.UI.Layout;
+
+        var root = new StackPanel { Padding = new UiThickness(8) };
+        root.Children.Add(new Label { Text = "hello" });
+        var png = NewLife.UI.Drawing.UiRenderer.RenderToPng(root, 120, 60);
+        return png.Length > 0 ? 0 : 1;
+        "@ | Out-File Program.cs -Encoding utf8
+        dotnet run -c Release --nologo
+    - name: Publish to GitHub Packages
+      id: ghpackages
+      continue-on-error: true
+      run: dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
+    - name: NuGet login (OIDC)
+      id: nuget-login
+      continue-on-error: true
+      uses: NuGet/login@v1
+      with:
+        user: BigStone
+    - name: Publish to NuGet.org
+      id: nuget
+      run: dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY || secrets.nugetKey }}
+    - name: Create GitHub Release
+      id: release
+      if: startsWith(github.ref, 'refs/tags/')
+      continue-on-error: true
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        $tag = $env:GITHUB_REF_NAME
+        $repo = $env:GITHUB_REPOSITORY
+        $existing = gh release view $tag --repo $repo 2>$null
+        if ($LASTEXITCODE -eq 0) {
+          Write-Host "Release $tag 已存在，跳过"
+          exit 0
+        }
+
+        $version = $tag.Substring(1)
+        $notes = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+        $lines = Get-Content Doc/ChangeLog.md
+        $inSection = $false
+        $output = @()
+        foreach ($line in $lines) {
+          if ($line -match "^## v$([regex]::Escape($version))") { $inSection = $true; $output += $line; continue }
+          if ($inSection -and $line -match '^## ') { break }
+          if ($inSection) { $output += $line }
+        }
+
+        $args = @('release', 'create', $tag, '--repo', $repo, '--title', $tag, '--verify-tag')
+        if ($output.Count -gt 0) {
+          $output | Out-File $notes -Encoding utf8
+          $args += @('--notes-file', $notes)
+        } else {
+          $args += '--generate-notes'
+        }
+        $assets = Get-ChildItem out/*.nupkg, out/*.snupkg -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+        $args += $assets
+
+        & gh @args
+    - name: Publish Summary
+      if: always()
+      shell: pwsh
+      run: |
+        @"
+        ### 发布结果
+
+        | 渠道 | 结果 |
+        | --- | --- |
+        | GitHub Packages | ${{ steps.ghpackages.outcome }} |
+        | NuGet.org | ${{ steps.nuget.outcome }} |
+        | GitHub Release | ${{ steps.release.outcome }} |
+
+        > GitHub Release 仅 tag 推送时创建；手工触发只发包。
+        "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
