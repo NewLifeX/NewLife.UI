@@ -16,6 +16,9 @@ public static class Program
     [STAThread]
     public static Int32 Main(String[] args)
     {
+        // DPI 感知必须在建窗之前定下，否则非 100% 缩放下界面会被系统位图拉伸
+        WindowsCapabilities.EnsureDpiAwareness();
+
         if (!WindowsCapabilities.IsWindows)
         {
             Console.WriteLine("Windows smoke requires Windows.");
