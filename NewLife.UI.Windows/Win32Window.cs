@@ -81,8 +81,9 @@ public sealed class Win32Window : IDisposable
         if (!WindowsCapabilities.IsWindows) return false;
         if (_handle != IntPtr.Zero) return true;
 
-        // Per-Monitor V2：DPI 变化时收到 WM_DPICHANGED，由界面按新缩放重新布局
-        NativeMethods.SetProcessDpiAwarenessContext(-4);
+        // Per-Monitor V2：DPI 变化时收到 WM_DPICHANGED，由界面按新缩放重新布局。
+        // 进程感知级别必须在建窗前定下，晚设会静默无效，界面被系统位图拉伸而发虚
+        WindowsCapabilities.EnsureDpiAwareness();
 
         var instance = NativeMethods.GetModuleHandleW(null);
         _mainWindow = this;

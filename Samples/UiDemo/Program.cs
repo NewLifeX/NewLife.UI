@@ -1,4 +1,7 @@
 using NewLife.UI.Layout;
+#if WINDOWS
+using NewLife.UI.Windows;
+#endif
 
 namespace NewLife.UI.Samples;
 
@@ -17,6 +20,12 @@ public static class Program
     /// <returns>退出码</returns>
     public static Int32 Main(String[] args)
     {
+        // DPI 感知必须在进程最早期定下：一旦有窗口或系统默认级别生效，
+        // 再设置就只静默失败，150% 缩放下界面会被系统位图拉伸而发虚
+#if WINDOWS
+        WindowsCapabilities.EnsureDpiAwareness();
+#endif
+
         var once = args.Contains("--once", StringComparer.OrdinalIgnoreCase);
 
         // 无参数运行时故意不输出到控制台：带控制台的 GUI 进程会多一个黑框，样例看起来就不像原生窗口了；

@@ -262,6 +262,18 @@ public static class NativeMethods
     [DllImport("user32.dll")]
     public static extern UInt32 GetDpiForSystem();
 
+    /// <summary>取当前线程的 DPI 感知上下文</summary>
+    /// <returns>感知上下文句柄</returns>
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetThreadDpiAwarenessContext();
+
+    /// <summary>比较两个 DPI 感知上下文是否等价</summary>
+    /// <param name="a">上下文 A</param>
+    /// <param name="b">上下文 B</param>
+    /// <returns>等价时为真</returns>
+    [DllImport("user32.dll")]
+    public static extern Boolean AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
+
     /// <summary>创建与窗口兼容的内存设备上下文</summary>
     /// <param name="hWnd">窗口句柄</param>
     /// <returns>设备上下文</returns>

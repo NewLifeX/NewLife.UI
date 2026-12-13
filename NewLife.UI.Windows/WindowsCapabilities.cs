@@ -30,6 +30,38 @@ public sealed class WindowsCapabilities
     /// <summary>当前是否运行在 Windows 上</summary>
     public static Boolean IsWindows => RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
+    /// <summary>把进程设为 Per-Monitor V2 DPI 感知，返回是否已处于正确状态。
+    /// 必须在创建任何窗口之前、进程启动最早期调用：进程一旦由清单或系统默认定下感知级别，
+    /// <c>SetProcessDpiAwarenessContext</c> 就只返回失败或静默不生效，界面会被系统位图拉伸而发虚。
+    /// 重复调用是安全的</summary>
+    /// <returns>进程当前为 Per-Monitor V2 感知时为真</returns>
+    public static Boolean EnsureDpiAwareness()
+    {
+        if (!IsWindows) return false;
+        if (_dpiAware >= 0) return _dpiAware == 1;
+
+        try
+        {
+            // -4 = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+            var ok = NativeMethods.SetProcessDpiAwarenessContext(-4);
+            if (!ok)
+            {
+                // 已经被其他地方设过：直接查实际级别，已是 Per-Monitor 就接受
+                var current = NativeMethods.GetThreadDpiAwarenessContext();
+                ok = NativeMethods.AreDpiAwarenessContextsEqual((IntPtr)(-3), current)
+                    || NativeMethods.AreDpiAwarenessContextsEqual((IntPtr)(-4), current);
+            }
+            _dpiAware = ok ? 1 : 0;
+            return ok;
+        }
+        catch
+        {
+            _dpiAware = 0;
+            return false;
+        }
+    }
+    private static Int32 _dpiAware = -1;
+
     /// <summary>按名称加载系统库并判断是否可用；缺失不抛异常</summary>
     /// <param name="name">库名</param>
     /// <returns>可用时为真</returns>
