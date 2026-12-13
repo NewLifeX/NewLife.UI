@@ -38,6 +38,8 @@ internal static class WindowsDemo
             return 1;
         }
 
+        // 建窗期间系统已经触发过 WM_SIZE，订阅在此之前建立不了，
+        // 所以用窗口当前的客户区创建宿主，避免首帧按旧尺寸布局留下残影
         using var host = new InteractiveUiHost(showcase.Root, window.ClientSize, showcase.CreateTheme());
         host.SetScaling(window.Scaling);
 
@@ -76,6 +78,8 @@ internal static class WindowsDemo
 
         if (once)
         {
+            // 建窗后客户区尺寸才最终确定（DPI 换算在窗口过程里完成），先按实际尺寸重新布局再出帧
+            host.RequestLayout();
             var frame = host.Update();
             var result = frame == null ? 1 : SavePng(frame, pngPath);
             Console.WriteLine($"presenter={window.PresenterName} scaling={window.Scaling:F2} clicks={showcase.Clicks}");

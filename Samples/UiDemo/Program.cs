@@ -13,7 +13,7 @@ public static class Program
     public const Int32 Height = 620;
 
     /// <summary>入口</summary>
-    /// <param name="args">命令行参数：--once 渲染一帧后退出；--png {路径} 保存截图；--dark 以深色主题启动；--gdi 在 Windows 上用软件呈现</param>
+    /// <param name="args">命令行参数：--once 渲染一帧后退出；--png {路径} 保存截图；--dark 以深色主题启动；--gdi 在 Windows 上用软件呈现；--xaml 用 XAML 声明式界面替换手写界面树</param>
     /// <returns>退出码</returns>
     public static Int32 Main(String[] args)
     {
@@ -25,9 +25,14 @@ public static class Program
 
         var pngPath = GetValue(args, "--png");
         var dark = args.Contains("--dark", StringComparer.OrdinalIgnoreCase);
+        var useXaml = args.Contains("--xaml", StringComparer.OrdinalIgnoreCase);
 
-        var showcase = new Showcase { IsDark = dark };
+        var showcase = new Showcase(useXaml) { IsDark = dark };
         var size = new UiSize(Width, Height);
+
+        // 先按当前主题布置一次，创建窗口时才能拿到正确的客户区尺寸；
+        // XAML 模式下的主题按钮等引用也在这一步补齐
+        showcase.CreateTheme();
 
 #if !WINDOWS
         return LinuxDemo.Run(showcase, size, once, pngPath);
