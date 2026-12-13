@@ -30,10 +30,30 @@ jobs:
         dotnet-version: |
           8.x
           10.x
+    # Android/iOS/MacCatalyst 工作负载只在 Windows runner 可用；Linux 上平台项目会自动降级为纯托管目标
+    - name: Install platform workloads
+      if: runner.os == 'Windows'
+      run: dotnet workload install android ios maccatalyst
     - name: Restore
-      run: dotnet restore NewLife.UI.slnx
+      shell: bash
+      run: |
+        set -e
+        if [ "$RUNNER_OS" = "Linux" ]; then
+          dotnet restore NewLife.UI/NewLife.UI.csproj NewLife.UI.Desktop/NewLife.UI.Desktop.csproj NewLife.UI.Linux/NewLife.UI.Linux.csproj NewLife.UI.macOS/NewLife.UI.macOS.csproj NewLife.UI.iOS/NewLife.UI.iOS.csproj XUnitTest/XUnitTest.csproj Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj Samples/UiDemo/UiDemo.csproj Samples/UiSnapshot/UiSnapshot.csproj Samples/LinuxSmoke/LinuxSmoke.csproj
+        else
+          dotnet restore NewLife.UI.slnx
+        fi
     - name: Build
-      run: dotnet build NewLife.UI.slnx -c Release --no-restore --nologo
+      # Linux runner 装不了 android 工作负载，而 Android 包只有 net10.0-android 一个目标，故该平台只在 Windows 上构建
+      shell: bash
+      run: |
+        set -e
+        if [ "$RUNNER_OS" = "Linux" ]; then
+          PROJECTS="NewLife.UI/NewLife.UI.csproj NewLife.UI.Desktop/NewLife.UI.Desktop.csproj NewLife.UI.Linux/NewLife.UI.Linux.csproj NewLife.UI.macOS/NewLife.UI.macOS.csproj NewLife.UI.iOS/NewLife.UI.iOS.csproj XUnitTest/XUnitTest.csproj Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj Samples/UiDemo/UiDemo.csproj Samples/UiSnapshot/UiSnapshot.csproj Samples/LinuxSmoke/LinuxSmoke.csproj"
+        else
+          PROJECTS="NewLife.UI.slnx"
+        fi
+        dotnet build $PROJECTS -c Release --no-restore --nologo
     - name: Test
       run: dotnet test XUnitTest/XUnitTest.csproj -c Release --no-build --nologo --blame-hang-timeout 3m
     - name: Headless render smoke

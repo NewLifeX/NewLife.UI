@@ -49,6 +49,8 @@ jobs:
         }
         "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
         Write-Host "版本后缀 = $version"
+    - name: Install platform workloads
+      run: dotnet workload install android ios maccatalyst
     - name: Restore
       run: dotnet restore NewLife.UI.slnx
     - name: Pack

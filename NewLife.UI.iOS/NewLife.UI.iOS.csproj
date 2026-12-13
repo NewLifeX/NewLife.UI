@@ -29,7 +29,9 @@
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
     <PackageTags>UI;界面;布局;控件;跨平台;渲染;新生命团队;NewLife;$(AssemblyName)</PackageTags>
     <!-- 桌面 TFM 供解决方案编译；net10.0-ios 为真实 iOS 平台目标 -->
-    <TargetFrameworks>net8.0;net10.0;net10.0-ios</TargetFrameworks>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- 平台目标需要对应工作负载；缺失时只构建托管部分，避免 dotnet build 整个解决方案失败 -->
+    <TargetFrameworks Condition="'$(HasIOSWorkload)' == 'true'">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
     <OutputPath>$(MSBuildThisFileDirectory)..\Bin\</OutputPath>
     <AssemblyTitle>NewLife UI iOS</AssemblyTitle>
     <Description>iOS platform back-end for NewLife.UI: UIKit window and CoreText integration. 新生命界面框架 iOS 平台后端。</Description>
