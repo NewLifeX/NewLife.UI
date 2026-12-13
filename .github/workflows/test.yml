@@ -38,6 +38,8 @@ jobs:
       run: dotnet test XUnitTest/XUnitTest.csproj -c Release --no-build --nologo --blame-hang-timeout 3m
     - name: Headless render smoke
       run: dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release --no-build -f net10.0
+    - name: Snapshot compare
+      run: dotnet run --project Samples/UiSnapshot/UiSnapshot.csproj -c Release --no-build -f net10.0 -- Doc/基线
     - name: Linux display probe
       if: runner.os == 'Linux'
       run: dotnet run --project Samples/LinuxSmoke/LinuxSmoke.csproj -c Release --no-build

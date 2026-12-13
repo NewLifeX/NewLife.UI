@@ -18,6 +18,7 @@
   <Project Path="XUnitTest/XUnitTest.csproj" />
   <Project Path="Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj" />
   <Project Path="Samples/UiDemo/UiDemo.csproj" />
+  <Project Path="Samples/UiSnapshot/UiSnapshot.csproj" />
   <Project Path="Samples/WindowsSmoke/WindowsSmoke.csproj" />
   <Project Path="Samples/LinuxSmoke/LinuxSmoke.csproj" />
 </Solution>
