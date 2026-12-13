@@ -14,7 +14,7 @@ public enum DisplayServer
 }
 
 /// <summary>Linux 图形会话探测：按环境变量与套接字位置判断当前会话类型。
-/// 统信 UOS 与银河麒麟新版本默认 Wayland，但现场仍有大量 X11 与 XWayland 会话</summary>
+/// Linux 桌面普遍 X11 与 Wayland 并存，国内统信 UOS 与银河麒麟新版本默认 Wayland，现场仍有大量 X11 与 XWayland 会话</summary>
 public static class DisplayServerProbe
 {
     /// <summary>探测当前会话使用的显示服务器</summary>
