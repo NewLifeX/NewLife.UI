@@ -72,6 +72,7 @@ public static class Program
             host.Render(frame, theme);
             Directory.CreateDirectory("output");
             File.WriteAllBytes(Path.Combine("output", "windows-smoke.png"), new Imaging.Codecs.PngCodec().Encode(frame));
+            Console.WriteLine($"presenter={window.PresenterName}");
             Console.WriteLine($"one frame presented, clicks={clicks}");
             return 0;
         }

@@ -17,6 +17,7 @@ public sealed class Win32Window : IDisposable
     private readonly String _title;
     private IntPtr _handle;
     private GdiPresenter? _presenter;
+    private Direct2DPresenter? _d2dPresenter;
     private ImageFrame? _frame;
     private Boolean _disposed;
 
@@ -28,6 +29,12 @@ public sealed class Win32Window : IDisposable
 
     /// <summary>鼠标事件，参数为（逻辑坐标，事件类型）</summary>
     public event EventHandler<(Double X, Double Y, Int32 Message)>? Pointer;
+
+    /// <summary>是否优先使用 Direct2D 呈现；系统不可用时自动回落到 GDI</summary>
+    public Boolean UseDirect2D { get; set; } = true;
+
+    /// <summary>当前实际使用的呈现后端，供冒烟与诊断输出</summary>
+    public String PresenterName => _d2dPresenter?.IsReady == true ? "Direct2D" : "GDI";
 
     /// <summary>窗口句柄，创建前为 0</summary>
     public IntPtr Handle => _handle;
@@ -81,6 +88,7 @@ public sealed class Win32Window : IDisposable
         if (_handle == IntPtr.Zero) return false;
 
         _presenter = new GdiPresenter(_handle);
+        _d2dPresenter = UseDirect2D ? Direct2DPresenter.TryCreate(_handle) : null;
         UpdateScaling();
         NativeMethods.ShowWindow(_handle, WindowStyles.SW_SHOW);
         return true;
@@ -124,6 +132,8 @@ public sealed class Win32Window : IDisposable
         if (_disposed) return;
         _disposed = true;
 
+        _d2dPresenter?.Dispose();
+        _d2dPresenter = null;
         _presenter?.Dispose();
         _presenter = null;
         _frame = null;
@@ -160,7 +170,24 @@ public sealed class Win32Window : IDisposable
                         if (_frame != null)
                         {
                             Paint?.Invoke(this, _frame);
-                            _presenter?.Present(_frame, hdc);
+
+                            // 优先用 Direct2D 贴图，不可用或失败时退回 GDI
+                            if (_d2dPresenter?.IsReady == true)
+                            {
+                                try
+                                {
+                                    _d2dPresenter.Present(_frame);
+                                }
+                                catch
+                                {
+                                    _d2dPresenter = null;
+                                    _presenter?.Present(_frame, hdc);
+                                }
+                            }
+                            else
+                            {
+                                _presenter?.Present(_frame, hdc);
+                            }
                         }
                     }
                     finally
