@@ -25,7 +25,7 @@ public class LayoutTests
     }
 
     [Fact]
-    [DisplayName("纵向堆叠容器按顺序写入子元素位置")]
+    [DisplayName("纵向堆叠容器按顺序写入子元素位置，子元素坐标相对父级")]
     public void StackPanelArrange_OffsetsChildren()
     {
         var panel = new StackPanel { Spacing = 10 };
@@ -37,8 +37,11 @@ public class LayoutTests
         panel.Measure(new UiSize(200, 200));
         panel.Arrange(new UiRect(5, 5, 200, 200));
 
-        Assert.Equal(5, first.Bounds.Y);
-        Assert.Equal(5 + 32 + 10, second.Bounds.Y);
+        // Bounds 相对父级：面板自身落在 (5,5)，子元素从面板内容原点起算
+        Assert.Equal(5, panel.Bounds.Y);
+        Assert.Equal(0, first.Bounds.Y);
+        Assert.Equal(0 + 32 + 10, second.Bounds.Y);
+        Assert.Equal(5, first.GetBoundsInWindow().Y);
     }
 
     [Fact]

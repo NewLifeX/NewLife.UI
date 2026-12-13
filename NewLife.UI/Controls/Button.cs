@@ -32,7 +32,8 @@ public class Button : InteractiveControl
         foreach (var c in Content) width += c > 0x2E80 ? 14d : 7d;
         width += 24;
 
-        return new Layout.UiSize(available.IsWidthInfinite ? width : Math.Max(width, available.Width), MinHeight);
+        // 按钮按内容取宽，不被父级可用宽度撑满：横排容器里靠 Grow 决定是否拉伸
+        return new Layout.UiSize(available.IsWidthInfinite ? width : Math.Min(width, Math.Max(0, available.Width)), MinHeight);
     }
 
     private void OnPointerUp(UiElement sender, Input.UiInputEvent e)

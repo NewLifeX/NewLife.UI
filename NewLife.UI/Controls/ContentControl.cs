@@ -29,5 +29,5 @@ public class ContentControl : Control
 
     /// <summary>只排布当前显示的子元素</summary>
     /// <param name="rect">可用矩形</param>
-    protected override void ArrangeCore(UiRect rect) => Active?.Arrange(rect);
+    protected override void ArrangeCore(UiRect rect) => Active?.Arrange(new UiRect(rect.X - LayoutSlot.X, rect.Y - LayoutSlot.Y, rect.Width, rect.Height));
 }

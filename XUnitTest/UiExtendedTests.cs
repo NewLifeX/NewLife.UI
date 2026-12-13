@@ -392,3 +392,49 @@ public class DirtyRegionTests
         Assert.True(host.LastDirtyRegion.IsEmpty);
     }
 }
+
+[DisplayName("布局坐标系")]
+public class LayoutCoordinateTests
+{
+    [Fact]
+    [DisplayName("嵌套容器的子元素坐标相对各自父级，逐层累加后才是窗口坐标")]
+    public void NestedContainers_KeepParentRelativeBounds()
+    {
+        var root = new StackPanel { Padding = new UiThickness(20) };
+        var inner = new StackPanel { Padding = new UiThickness(10) };
+        var button = new Button { Content = "B", MinHeight = 36 };
+        inner.Children.Add(button);
+        root.Children.Add(inner);
+        root.Children.Add(new Label { Text = "after", FontSize = 14 });
+
+        root.Measure(new UiSize(400, 400));
+        root.Arrange(new UiRect(0, 0, 400, 400));
+
+        // 各层只记录相对父级的偏移，不会把父级偏移重复累加进来
+        Assert.Equal(20, inner.Bounds.Y);
+        Assert.Equal(10, button.Bounds.Y);
+        Assert.Equal(20 + 10, button.GetBoundsInWindow().Y);
+
+        // 兄弟元素紧接在嵌套容器之后，不被嵌套容器的内部偏移影响
+        var after = root.Children[1] as Control;
+        Assert.NotNull(after);
+        Assert.Equal(inner.Bounds.Bottom, after!.Bounds.Y);
+    }
+
+    [Fact]
+    [DisplayName("横排容器把剩余宽度传给子元素，末尾按钮不撑满整行")]
+    public void HorizontalStackPanel_PassesRemainingWidth()
+    {
+        var row = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 10 };
+        row.Children.Add(new Label { Text = "标题", FontSize = 14 });
+        var button = new Button { Content = "按钮", MinHeight = 32 };
+        row.Children.Add(button);
+
+        row.Measure(new UiSize(300, 100));
+        row.Arrange(new UiRect(0, 0, 300, 100));
+
+        // 按钮按内容取宽，不被容器剩余宽度撑满
+        Assert.True(button.Bounds.Width < 300, $"按钮宽度 {button.Bounds.Width} 不应撑满整行");
+        Assert.True(button.Bounds.Width >= 24, "按钮宽度至少应容纳内边距");
+    }
+}

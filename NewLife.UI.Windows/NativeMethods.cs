@@ -126,6 +126,34 @@ public static class NativeMethods
     [DllImport("user32.dll")]
     public static extern Boolean ShowWindow(IntPtr hWnd, Int32 nCmdShow);
 
+    /// <summary>取窗口样式或扩展样式</summary>
+    /// <param name="hWnd">窗口句柄</param>
+    /// <param name="nIndex">样式索引，-16 为样式、-20 为扩展样式</param>
+    /// <returns>样式值</returns>
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    public static extern IntPtr GetWindowLongPtrW(IntPtr hWnd, Int32 nIndex);
+
+    /// <summary>按客户区尺寸推算窗口外框尺寸</summary>
+    /// <param name="lpRect">输入客户区、输出外框的矩形</param>
+    /// <param name="dwStyle">窗口样式</param>
+    /// <param name="bMenu">是否含菜单</param>
+    /// <param name="dwExStyle">扩展样式</param>
+    /// <returns>成功为真</returns>
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern Boolean AdjustWindowRectEx(ref RECT lpRect, UInt32 dwStyle, Boolean bMenu, UInt32 dwExStyle);
+
+    /// <summary>设置窗口位置与大小</summary>
+    /// <param name="hWnd">窗口句柄</param>
+    /// <param name="hWndInsertAfter">层叠顺序</param>
+    /// <param name="x">横坐标</param>
+    /// <param name="y">纵坐标</param>
+    /// <param name="cx">宽度</param>
+    /// <param name="cy">高度</param>
+    /// <param name="flags">标志</param>
+    /// <returns>成功为真</returns>
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern Boolean SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, Int32 x, Int32 y, Int32 cx, Int32 cy, UInt32 flags);
+
     /// <summary>从消息队列取消息</summary>
     /// <param name="lpMsg">消息结构</param>
     /// <param name="hWnd">窗口过滤，0 表示全部</param>

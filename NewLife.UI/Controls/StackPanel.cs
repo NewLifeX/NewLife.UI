@@ -22,15 +22,23 @@ public class StackPanel : Panel
         var height = 0d;
         var count = 0;
 
+        // 横排时把剩余主轴宽度传给子元素，否则子元素永远拿不到有限宽度，
+        // 按内容撑开的容器会把整行顶出可视区，末尾按钮也被撑成整行
+        var remain = horizontal && !available.IsWidthInfinite ? available.Width : Double.PositiveInfinity;
+
         foreach (var child in Children)
         {
             if (child is not Control control) continue;
 
-            var size = control.Measure(available);
+            var slot = horizontal && Double.IsFinite(remain)
+                ? new Layout.UiSize(Math.Max(0, remain), available.Height)
+                : available;
+            var size = control.Measure(slot);
             if (horizontal)
             {
                 width += size.Width;
                 height = Math.Max(height, size.Height);
+                if (Double.IsFinite(remain)) remain = Math.Max(0, remain - size.Width - (count > 0 ? Spacing : 0));
             }
             else
             {
@@ -45,6 +53,10 @@ public class StackPanel : Panel
             if (horizontal) width += Spacing * (count - 1);
             else height += Spacing * (count - 1);
         }
+
+        // 主轴上有可用空间时不超过它：横排容器按剩余宽度收窄，不会把父级顶宽
+        if (horizontal && !available.IsWidthInfinite) width = Math.Min(width, Math.Max(0, available.Width));
+        if (!horizontal && !available.IsHeightInfinite) height = Math.Min(height, Math.Max(0, available.Height));
 
         // 主轴上存在拉伸子元素时铺满可用空间，否则按内容自适应
         if (Grow > 0)
@@ -62,6 +74,10 @@ public class StackPanel : Panel
     {
         var horizontal = Orientation == Layout.UiOrientation.Horizontal;
         var extent = horizontal ? rect.Width : rect.Height;
+
+        // 进来的 rect 是窗口绝对坐标，子元素的 Bounds 相对父级，减去本元素的绝对原点做平移
+        var baseX = rect.X - LayoutSlot.X;
+        var baseY = rect.Y - LayoutSlot.Y;
 
         // 先把本轮测量的期望尺寸缓存下来：Arrange 内部会重新测量子元素并覆盖 DesiredSize
         var sizes = new List<(Control Control, Double Size)>(Children.Count);
@@ -91,13 +107,13 @@ public class StackPanel : Panel
             if (horizontal)
             {
                 var height = control.DesiredSize.Height > 0 ? control.DesiredSize.Height : rect.Height;
-                control.Arrange(new Layout.UiRect(rect.X + offset, rect.Y + (rect.Height - height) / 2, length, height));
+                control.Arrange(new Layout.UiRect(baseX + offset, baseY + (rect.Height - height) / 2, length, height));
                 offset += length + Spacing;
             }
             else
             {
                 var width = control.DesiredSize.Width > 0 ? control.DesiredSize.Width : rect.Width;
-                control.Arrange(new Layout.UiRect(rect.X, rect.Y + offset, width, length));
+                control.Arrange(new Layout.UiRect(baseX, baseY + offset, width, length));
                 offset += length + Spacing;
             }
         }

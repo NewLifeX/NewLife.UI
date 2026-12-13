@@ -64,6 +64,10 @@ public class Grid : Panel
         var cellHeight = Math.Max(0, (rect.Height - RowSpacing * (rows - 1)) / rows);
 
         var index = 0;
+
+        // rect 是窗口绝对坐标，子元素 Bounds 相对父级，先平移掉本元素绝对原点
+        var baseX = rect.X - LayoutSlot.X;
+        var baseY = rect.Y - LayoutSlot.Y;
         foreach (var child in Children)
         {
             if (child is not Control control) continue;
@@ -71,8 +75,8 @@ public class Grid : Panel
             var row = index / columns;
             var column = index % columns;
             control.Arrange(new UiRect(
-                rect.X + column * (cellWidth + ColumnSpacing),
-                rect.Y + row * (cellHeight + RowSpacing),
+                baseX + column * (cellWidth + ColumnSpacing),
+                baseY + row * (cellHeight + RowSpacing),
                 cellWidth,
                 cellHeight));
             index++;

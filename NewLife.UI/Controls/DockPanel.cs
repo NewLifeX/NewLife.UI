@@ -100,11 +100,12 @@ public class DockPanel : Panel
     }
 
     /// <summary>按停靠顺序逐层切分矩形，Fill 元素拿到剩余区域</summary>
-    /// <param name="rect">可用矩形，相对本元素左上角</param>
+    /// <param name="rect">可用矩形，窗口绝对坐标</param>
     protected override void ArrangeCore(UiRect rect)
     {
-        var left = rect.X;
-        var top = rect.Y;
+        // 子元素 Bounds 相对父级，先平移掉本元素的绝对原点
+        var left = rect.X - LayoutSlot.X;
+        var top = rect.Y - LayoutSlot.Y;
         var width = rect.Width;
         var height = rect.Height;
 

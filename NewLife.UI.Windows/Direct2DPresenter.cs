@@ -19,6 +19,7 @@ public sealed unsafe class Direct2DPresenter : IDisposable
     private D2DInterop.BeginDrawDelegate? _beginDraw;
     private D2DInterop.EndDrawDelegate? _endDraw;
     private D2DInterop.DrawBitmapDelegate? _drawBitmap;
+    private D2DInterop.ClearDelegate? _clearTarget;
     private D2DInterop.CopyFromMemoryDelegate? _copyFromMemory;
     private D2DInterop.ResizeDelegate? _resize;
 
@@ -108,6 +109,19 @@ public sealed unsafe class Direct2DPresenter : IDisposable
             return;
         }
 
+        // 整帧回贴时先把目标铺满客户区底色：窗口尺寸比帧大（或刚 resize）时，
+        // 帧外区域不能留着上一帧像素，否则会看到残影
+        var fullFrame = x0 <= 0 && y0 <= 0 && x1 >= frame.Width && y1 >= frame.Height;
+        if (fullFrame && clientRect.Width > 0 && clientRect.Height > 0 && _clearTarget != null)
+        {
+            // 用帧左上角像素作清屏色，与主题底色一致，避免露出异色边
+            var background = frame.GetPixelSpan();
+            var color = background.Length >= 4
+                ? new D2DInterop.D2D1_COLOR_F { R = background[2] / 255f, G = background[1] / 255f, B = background[0] / 255f, A = 1f }
+                : new D2DInterop.D2D1_COLOR_F { A = 1f };
+            _clearTarget(_renderTarget, ref color);
+        }
+
         var area = new D2DInterop.D2D1_RECT_F { Left = x0, Top = y0, Right = width, Bottom = height };
         _drawBitmap!(_renderTarget, _bitmap, ref area, 1f, 1, ref area);
 
@@ -184,6 +198,7 @@ public sealed unsafe class Direct2DPresenter : IDisposable
         _beginDraw = Marshal.GetDelegateForFunctionPointer<D2DInterop.BeginDrawDelegate>(vtbl[15]);
         _endDraw = Marshal.GetDelegateForFunctionPointer<D2DInterop.EndDrawDelegate>(vtbl[16]);
         _drawBitmap = Marshal.GetDelegateForFunctionPointer<D2DInterop.DrawBitmapDelegate>(vtbl[23]);
+        _clearTarget = Marshal.GetDelegateForFunctionPointer<D2DInterop.ClearDelegate>(vtbl[12]);
     }
 
     private Boolean EnsureResources(Int32 width, Int32 height)

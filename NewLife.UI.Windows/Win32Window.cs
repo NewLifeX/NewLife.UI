@@ -100,10 +100,28 @@ public sealed class Win32Window : IDisposable
             NativeMethods.RegisterClassEx(ref wc);
             _classRegistered = true;
         }
+        // 传进去的是设备像素：先按当前系统 DPI 把逻辑尺寸换算过去，
+        // 否则在 150% 缩放下窗口会实际只有逻辑尺寸的 2/3 大
+        var dpi = (Int32)NativeMethods.GetDpiForSystem();
+        var initialScaling = dpi <= 0 ? 1 : dpi / 96d;
         _handle = NativeMethods.CreateWindowExW(0, ClassName, _title, WindowStyles.WS_OVERLAPPEDWINDOW,
-            WindowStyles.CW_USEDEFAULT, WindowStyles.CW_USEDEFAULT, (Int32)ClientSize.Width, (Int32)ClientSize.Height,
+            WindowStyles.CW_USEDEFAULT, WindowStyles.CW_USEDEFAULT,
+            Math.Max(1, (Int32)Math.Round(ClientSize.Width * initialScaling)),
+            Math.Max(1, (Int32)Math.Round(ClientSize.Height * initialScaling)),
             IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
         if (_handle == IntPtr.Zero) return false;
+
+        // 窗口级 DPI 才是准的：系统 DPI 在无窗口上下文里可能仍是 96。
+        // 按窗口缩放重新校正一次客户区，保证逻辑尺寸就是调用方要求的尺寸
+        var logical = ClientSize;
+        UpdateScaling();
+        var clientWidth = (Int32)Math.Round(logical.Width * Scaling);
+        var clientHeight = (Int32)Math.Round(logical.Height * Scaling);
+        var style = NativeMethods.GetWindowLongPtrW(_handle, -16);
+        var rect = new RECT { Right = clientWidth, Bottom = clientHeight };
+        if (NativeMethods.AdjustWindowRectEx(ref rect, (UInt32)style.ToInt64(), false, 0))
+            NativeMethods.SetWindowPos(_handle, IntPtr.Zero, 0, 0, rect.Width, rect.Height, 0x0002 | 0x0004);
+        ClientSize = logical;
 
         _presenter = new GdiPresenter(_handle);
         _d2dPresenter = UseDirect2D ? Direct2DPresenter.TryCreate(_handle) : null;

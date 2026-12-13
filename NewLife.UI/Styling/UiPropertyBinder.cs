@@ -60,8 +60,21 @@ public static class UiPropertyBinder
         };
     }
 
-    private static Boolean ApplyTyped<T>([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)] T element, String property, Object value) =>
+    private static Boolean ApplyTyped<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)] T>(T element, String property, Object value) =>
         TrySet(element, property, value);
+
+    /// <summary>查询属性的类型，供解析器等调用方决定取值方式</summary>
+    /// <param name="elementType">元素类型</param>
+    /// <param name="property">属性名，忽略大小写</param>
+    /// <returns>可写实例属性的类型，不存在时返回 null</returns>
+    public static Type? PropertyType([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)] Type elementType, String property)
+    {
+        if (elementType == null || property.IsNullOrEmpty()) return null;
+
+        var info = FindCached(elementType, property);
+        return info?.CanWrite == true ? info.PropertyType : null;
+    }
+
     /// <summary>按属性名读取元素属性值</summary>
     /// <typeparam name="T">元素类型</typeparam>
     /// <param name="element">目标元素</param>

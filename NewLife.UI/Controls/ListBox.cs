@@ -193,9 +193,9 @@ public class ListBox : Control, Input.IInputAware
     {
         var horizontal = Orientation == Layout.UiOrientation.Horizontal;
 
-        // 子元素拿到的是相对父元素的矩形，先减掉本元素的 Bounds 偏移
-        var baseX = rect.X - Bounds.X;
-        var baseY = rect.Y - Bounds.Y;
+        // 子元素拿到的是相对父元素的矩形，先减掉本元素的绝对原点
+        var baseX = rect.X - LayoutSlot.X;
+        var baseY = rect.Y - LayoutSlot.Y;
 
         if (IsVirtualized)
         {

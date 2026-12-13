@@ -88,7 +88,13 @@ public sealed class InteractiveUiHost : IDisposable
         var width = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Width * _scaling));
         var height = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Height * _scaling));
         var rebuilt = _frame == null || _frame.Width != width || _frame.Height != height;
-        if (rebuilt) _frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);
+        if (rebuilt)
+        {
+            _frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);
+
+            // 新帧没有任何上一帧内容，必须按整窗重绘，否则只有脏区被画到，其余区域留下空白
+            _host.RequestRender(_host.Root, UiRect.Empty);
+        }
 
         _host.Update(_frame, Theme);
         DirtyRegion = _host.LastDirtyRegion;

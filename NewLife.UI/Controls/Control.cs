@@ -125,12 +125,15 @@ public abstract class Control : UiElement
     }
 
     /// <summary>排布内容，子类覆写；默认把全部子元素铺满</summary>
-    /// <param name="rect">去掉边距与内边距后的矩形</param>
+    /// <param name="rect">去掉边距与内边距后的矩形，窗口绝对坐标</param>
     protected virtual void ArrangeCore(UiRect rect)
     {
+        // Bounds 存的是相对父级的坐标，而 rect 是窗口绝对坐标；
+        // 让子元素落在与自己相同的坐标系里，就把 rect 平移掉本元素的绝对原点
+        var slot = new UiRect(rect.X - LayoutSlot.X, rect.Y - LayoutSlot.Y, rect.Width, rect.Height);
         foreach (var child in Children)
         {
-            if (child is Control control) control.Arrange(rect);
+            if (child is Control control) control.Arrange(slot);
         }
     }
     #endregion
