@@ -23,15 +23,24 @@ public static class DisplayServerProbe
     {
         var wayland = !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
         var display = !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"));
+        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
 
+        return Resolve(wayland, display, runtime == null ? null : Path.Combine(runtime, "wayland-0"));
+    }
+
+    /// <summary>按给定环境条件判定显示服务器，便于无显示会话时做单元测试</summary>
+    /// <param name="hasWaylandDisplay">是否存在 WAYLAND_DISPLAY</param>
+    /// <param name="hasX11Display">是否存在 DISPLAY</param>
+    /// <param name="waylandSocket">可能的 Wayland 套接字路径，可为空</param>
+    /// <returns>显示服务器类型</returns>
+    public static DisplayServer Resolve(Boolean hasWaylandDisplay, Boolean hasX11Display, String? waylandSocket)
+    {
         // 同时存在时优先 Wayland，与主流桌面环境的默认选择一致
-        if (wayland) return DisplayServer.Wayland;
-        if (display) return DisplayServer.X11;
+        if (hasWaylandDisplay) return DisplayServer.Wayland;
+        if (hasX11Display) return DisplayServer.X11;
 
         // 部分容器或服务环境只有套接字没有环境变量
-        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
-        if (!String.IsNullOrEmpty(runtime) && File.Exists(Path.Combine(runtime, "wayland-0")))
-            return DisplayServer.Wayland;
+        if (!String.IsNullOrEmpty(waylandSocket) && File.Exists(waylandSocket)) return DisplayServer.Wayland;
 
         return DisplayServer.Unknown;
     }

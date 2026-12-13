@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj" />
+    <ProjectReference Include="..\NewLife.UI.Linux\NewLife.UI.Linux.csproj" />
   </ItemGroup>
 
 </Project>
