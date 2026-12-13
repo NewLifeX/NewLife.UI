@@ -217,6 +217,7 @@ Issues e pull requests são bem-vindos. Execute as mesmas verificações da CI a
 dotnet build NewLife.UI.slnx -c Release
 dotnet test XUnitTest/XUnitTest.csproj -c Release
 dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0
+dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- Bin
 pwsh -File Tools/Scripts/check-readmes.ps1
 ```
 

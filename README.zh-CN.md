@@ -217,6 +217,7 @@ NewLife 是由多个独立版本号的开源项目组成的分层生态，本表
 dotnet build NewLife.UI.slnx -c Release
 dotnet test XUnitTest/XUnitTest.csproj -c Release
 dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0
+dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- Bin
 pwsh -File Tools/Scripts/check-readmes.ps1
 ```
 
