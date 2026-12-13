@@ -12,7 +12,7 @@ namespace NewLife.UI.iOS;
 /// 差异只在平台绘图 API</summary>
 public class UIViewControllerBase : UIViewController
 {
-    private NewLife.UI.Hosting.OffscreenHost? _host;
+    private readonly Rendering.UiHostDriver _driver = new();
 
     /// <summary>界面根元素，在 <see cref="ViewDidLoad"/> 中赋值</summary>
     public UiElement? Root { get; set; }
@@ -51,18 +51,7 @@ public class UIViewControllerBase : UIViewController
 
         // 尺寸以逻辑像素表达，与 Android 宿主一致
         var size = new UiSize(View.Bounds.Width, View.Bounds.Height);
-        if (size.Width <= 0 || size.Height <= 0) return;
-
-        if (_host == null)
-        {
-            _host = new NewLife.UI.Hosting.OffscreenHost(Root, size) { Scaling = Scaling };
-            _host.RunLayout();
-        }
-        else
-        {
-            _host.Resize(size);
-            _host.RunLayout();
-        }
+        if (!_driver.Update(Root, size, Scaling)) return;
 
         RenderInto(View);
     }
@@ -71,14 +60,12 @@ public class UIViewControllerBase : UIViewController
     /// <param name="target">目标视图</param>
     public void RenderInto(UIView target)
     {
-        if (_host == null || target is not UIImageView imageView) return;
+        if (target is not UIImageView imageView) return;
+        if (!_driver.TryGetFrameSize(out var width, out var height)) return;
 
-        var width = Rendering.UiScaling.ToPhysical(_host.ClientSize.Width, Scaling);
-        var height = Rendering.UiScaling.ToPhysical(_host.ClientSize.Height, Scaling);
-        if (width <= 0 || height <= 0) return;
-
+        var host = _driver.Host!;
         var frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);
-        _host.Render(frame, Theme);
+        host.Render(frame, Theme);
         imageView.Image = ToImage(frame);
         imageView.SetNeedsDisplay();
     }
