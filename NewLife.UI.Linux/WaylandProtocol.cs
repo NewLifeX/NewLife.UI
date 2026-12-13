@@ -170,7 +170,15 @@ internal static unsafe class WaylandProtocol
         return pointer;
     }
 
-    private static IntPtr StringToHGlobalUtf8(String value) => Marshal.StringToHGlobalAnsi(value);
+    // 描述符全在 WlInterface 的静态构造期创建，名字与签名指针在此批量分配并常驻，不再释放
+    private static readonly List<IntPtr> _strings = [];
+
+    private static IntPtr StringToHGlobalUtf8(String value)
+    {
+        var pointer = Marshal.StringToHGlobalAnsi(value);
+        _strings.Add(pointer);
+        return pointer;
+    }
 
 
     /// <summary>wl_interface 布局：名称、版本、请求数、请求表、事件数、事件表</summary>
