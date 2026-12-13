@@ -33,6 +33,7 @@ public class UIViewControllerBase : UIViewController
 
         // Catalyst 下窗口缩放来自当前 trait，而非固定屏幕
         Scaling = TraitCollection?.DisplayScale > 0 ? TraitCollection.DisplayScale : UIScreen.MainScreen.Scale;
+        if (!Rendering.UiScaling.IsValid(Scaling)) Scaling = 1;
         Theme.Fonts = Rendering.UiFontProbe.Detect();
 
         var platformOnly = Rendering.UiFontProbe.FindPlatformOnlyFonts();
@@ -71,8 +72,9 @@ public class UIViewControllerBase : UIViewController
     {
         if (_host == null || target is not UIImageView imageView) return;
 
-        var width = (Int32)(_host.ClientSize.Width * Scaling);
-        var height = (Int32)(_host.ClientSize.Height * Scaling);
+        var width = Rendering.UiScaling.ToPhysical(_host.ClientSize.Width, Scaling);
+        var height = Rendering.UiScaling.ToPhysical(_host.ClientSize.Height, Scaling);
+        if (width <= 0 || height <= 0) return;
         if (width <= 0 || height <= 0) return;
 
         var frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);

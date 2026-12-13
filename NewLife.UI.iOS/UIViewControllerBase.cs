@@ -32,6 +32,7 @@ public class UIViewControllerBase : UIViewController
         base.ViewDidLoad();
 
         Scaling = UIScreen.MainScreen.Scale;
+        if (!Rendering.UiScaling.IsValid(Scaling)) Scaling = 1;
         Theme.Fonts = Rendering.UiFontProbe.Detect();
 
         // 系统字体中渲染器解析不了轮廓的那部分，需要平台补齐文字
@@ -72,8 +73,8 @@ public class UIViewControllerBase : UIViewController
     {
         if (_host == null || target is not UIImageView imageView) return;
 
-        var width = (Int32)(_host.ClientSize.Width * Scaling);
-        var height = (Int32)(_host.ClientSize.Height * Scaling);
+        var width = Rendering.UiScaling.ToPhysical(_host.ClientSize.Width, Scaling);
+        var height = Rendering.UiScaling.ToPhysical(_host.ClientSize.Height, Scaling);
         if (width <= 0 || height <= 0) return;
 
         var frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);

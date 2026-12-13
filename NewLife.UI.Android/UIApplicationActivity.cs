@@ -61,8 +61,8 @@ public class UIApplicationActivity : Activity, ISurfaceHolderCallback
 
         lock (_sync)
         {
-            // 尺寸以逻辑像素表达，界面层按 Scaling 换算到物理像素
-            var size = new UiSize(width / Scaling, height / Scaling);
+            // 尺寸以逻辑像素表达，界面层按 Scaling 换算到物理像素；Android 的 Surface 报物理像素
+            var size = new UiSize(Rendering.UiScaling.ToLogical(width, Scaling), Rendering.UiScaling.ToLogical(height, Scaling));
             if (_host == null)
             {
                 _host = new NewLife.UI.Hosting.OffscreenHost(Root, size) { Scaling = Scaling };
