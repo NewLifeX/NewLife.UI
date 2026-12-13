@@ -57,6 +57,20 @@ jobs:
         dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Windows/NewLife.UI.Windows.csproj
         dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Linux/NewLife.UI.Linux.csproj
         dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Desktop/NewLife.UI.Desktop.csproj
+        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.macOS/NewLife.UI.macOS.csproj
+        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Android/NewLife.UI.Android.csproj
+        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.iOS/NewLife.UI.iOS.csproj
+    - name: Verify package matrix
+      shell: pwsh
+      run: |
+        $expected = @('NewLife.UI', 'NewLife.UI.Windows', 'NewLife.UI.Linux', 'NewLife.UI.Desktop', 'NewLife.UI.macOS', 'NewLife.UI.Android', 'NewLife.UI.iOS')
+        $packages = Get-ChildItem out/*.nupkg | ForEach-Object { $_.Name -replace '\.\d[\d.]*\.nupkg$', '' }
+        $missing = $expected | Where-Object { $_ -notin $packages }
+        Write-Host "打包产物：$($packages -join ', ')"
+        if ($missing) {
+          Write-Error "缺少包：$($missing -join ', ')"
+          exit 1
+        }
     - name: Package consumer smoke
       shell: pwsh
       run: |
