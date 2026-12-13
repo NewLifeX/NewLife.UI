@@ -85,6 +85,10 @@ foreach ($item in $items) {
     if (!(Test-Path -LiteralPath $source)) { throw "源文件不存在：$source" }
 
     $text = [IO.File]::ReadAllText($source)
+
+    # 生态版图以 Tools/Ecosystem 为单一事实源：README 里的 include 占位在此展开，保证包版也带上完整版图
+    $includePattern = '<!-- ecosystem:include:([^>]+?) -->'
+    $text = [regex]::Replace($text, $includePattern, { param($m) $path = Join-Path $Root (Join-Path 'Tools/Ecosystem' $m.Groups[1].Value.Trim()); if (Test-Path -LiteralPath $path) { ([IO.File]::ReadAllText($path)).TrimEnd("`r", "`n") } else { $m.Value } })
     $converted = Convert-Readme $text
     $header = "<!-- generated from $($item.source) by sync-readme-package.ps1; do not edit -->"
     $newline = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
