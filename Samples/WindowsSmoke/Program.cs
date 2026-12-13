@@ -64,7 +64,21 @@ public static class Program
         host.RunLayout();
         window.Invalidate();
 
-        if (args.Contains("--once"))
+                // DPI 自检：Per-Monitor V2 下缩放比必须与显示器 DPI 一致，客户区逻辑尺寸需按缩放换算
+        var dpi = window.Dpi;
+        Console.WriteLine($"dpi={dpi} scaling={window.Scaling:F2} client={window.ClientSize.Width:F0}x{window.ClientSize.Height:F0}");
+        if (dpi > 0)
+        {
+            var expected = dpi / 96d;
+            if (Math.Abs(window.Scaling - expected) > 0.001)
+            {
+                Console.WriteLine($"DPI MISMATCH expected={expected:F2} actual={window.Scaling:F2}");
+                return 3;
+            }
+        }
+
+        window.DpiChanged += (s, e) => Console.WriteLine($"dpichanged {e.OldDpi} -> {e.NewDpi}");
+if (args.Contains("--once"))
         {
             // 头模式不进入消息泵：直接布局并合成一帧保存为 PNG，验证"界面树 → 窗口帧"链路
             System.Threading.Thread.Sleep(200);

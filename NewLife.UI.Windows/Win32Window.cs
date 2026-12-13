@@ -42,6 +42,12 @@ public sealed class Win32Window : IDisposable
     /// <summary>当前设备缩放比例</summary>
     public Double Scaling { get; private set; } = 1;
 
+    /// <summary>当前窗口所在显示器的 DPI（96 为 100% 缩放），未建窗时取系统 DPI</summary>
+    public Int32 Dpi => _handle != IntPtr.Zero ? (Int32)NativeMethods.GetDpiForWindow(_handle) : (Int32)NativeMethods.GetDpiForSystem();
+
+    /// <summary>DPI 变化通知，参数为新旧 DPI。多屏混合缩放下由 WM_DPICHANGED 触发</summary>
+    public event EventHandler<(Int32 OldDpi, Int32 NewDpi)>? DpiChanged;
+
     /// <summary>当前客户区逻辑尺寸</summary>
     public Layout.UiSize ClientSize { get; private set; }
 
@@ -197,7 +203,11 @@ public sealed class Win32Window : IDisposable
                     return IntPtr.Zero;
                 }
             case WindowMessages.WM_DPICHANGED:
-                UpdateScaling();
+                {
+                    var oldDpi = Dpi;
+                    UpdateScaling();
+                    DpiChanged?.Invoke(this, (oldDpi, Dpi));
+                }
                 Resize((Int32)ClientSize.Width, (Int32)ClientSize.Height);
                 Invalidate();
                 return IntPtr.Zero;
