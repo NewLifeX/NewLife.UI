@@ -3,6 +3,23 @@ using NewLife.UI.Linux;
 
 Console.WriteLine("wayland=" + WaylandSession.Probe().ToString().Replace(Environment.NewLine, " | "));
 using var window = new LinuxWindow("NewLife.UI", 480, 320);
+
+if (DisplayServerProbe.Detect() == DisplayServer.Wayland)
+{
+    using var wlWindow = new WaylandWindow("NewLife.UI Wayland", 480, 320);
+    var wlCreated = wlWindow.Create();
+    Console.WriteLine($"wayland-window created={wlCreated} ready={wlWindow.IsReady}");
+
+    if (wlCreated)
+    {
+        var smokeFrame = NewLife.Imaging.ImageFrame.Create((Int32)wlWindow.ClientSize.Width, (Int32)wlWindow.ClientSize.Height, NewLife.Imaging.PixelFormat.Bgra32);
+        var smokeHost = new NewLife.UI.Hosting.OffscreenHost(new NewLife.UI.Controls.Label { Text = "Wayland 冒烟" }, new UiSize(wlWindow.ClientSize.Width, wlWindow.ClientSize.Height));
+        smokeHost.RunLayout();
+        smokeHost.Render(smokeFrame, NewLife.UI.Rendering.UiTheme.CreateLight());
+        Console.WriteLine($"wayland-present={wlWindow.Present(smokeFrame)}");
+    }
+}
+
 var created = window.Create();
 Console.WriteLine($"created={created} server={window.Server} ready={window.IsReady}");
 

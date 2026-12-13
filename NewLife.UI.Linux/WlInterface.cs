@@ -14,6 +14,8 @@ internal static unsafe class WlInterface
     internal static IntPtr Find(String name)
     {
         if (name == null) return IntPtr.Zero;
+        // xdg-shell 系列描述符由 WaylandProtocol 手写，不走库导出符号
+        if (name.StartsWith("xdg_")) return WaylandProtocol.Find(name);
 
         try
         {
@@ -21,6 +23,7 @@ internal static unsafe class WlInterface
             // 未知接口直接返回 0，由调用方降级
             var symbol = name switch
             {
+                "wl_interface" => "wl_interface",
                 "wl_registry" => "wl_registry_interface",
                 "wl_compositor" => "wl_compositor_interface",
                 "wl_shm" => "wl_shm_interface",

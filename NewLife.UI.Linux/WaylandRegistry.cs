@@ -8,6 +8,7 @@ public static class WaylandRegistry
 {
     /// <summary>枚举注册表中的全局接口名</summary>
     /// <param name="registry">wl_registry 指针</param>
+    /// <param name="display">显示连接</param>
     /// <returns>接口名集合</returns>
     public static IReadOnlyList<String> List(IntPtr registry, IntPtr display = default)
     {
@@ -26,9 +27,34 @@ public static class WaylandRegistry
         return names;
     }
 
+    /// <summary>枚举注册表中的全局接口名，并按需绑定指定接口</summary>
+    /// <param name="registry">wl_registry 指针</param>
+    /// <param name="display">显示连接</param>
+    /// <param name="interfaceNames">需要绑定的接口名；为空时只枚举</param>
+    /// <returns>接口名到位序的映射，与绑定结果</returns>
+    public static Dictionary<String, UInt32> Bind(IntPtr registry, IntPtr display, String[] interfaceNames)
+    {
+        var result = new Dictionary<String, UInt32>();
+        if (registry == IntPtr.Zero) return result;
+
+        var names = new List<String>();
+        var orders = new List<UInt32>();
+
+        // wl_registry_listener 的 global 回调：(data, registry, name, interface*, version)
+        var globals = WaylandNative.EnumerateGlobalsWithOrder(registry, display);
+        foreach (var item in globals)
+        {
+            if (interfaceNames.Length > 0 && !interfaceNames.Contains(item.Key)) continue;
+            result[item.Key] = item.Value;
+        }
+
+        return result;
+    }
+
     /// <summary>判断注册表是否包含指定接口</summary>
     /// <param name="registry">wl_registry 指针</param>
     /// <param name="interfaceName">接口名</param>
+    /// <param name="display">显示连接</param>
     /// <returns>包含为真</returns>
     public static Boolean Contains(IntPtr registry, String interfaceName, IntPtr display = default) => List(registry, display).Contains(interfaceName);
 }
