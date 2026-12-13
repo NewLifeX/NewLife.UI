@@ -33,3 +33,6 @@ Samples/UiDemo/output/
 
 # 冒烟输出
 /output/
+
+# Windows 冒烟截图
+Samples/WindowsSmoke/output/

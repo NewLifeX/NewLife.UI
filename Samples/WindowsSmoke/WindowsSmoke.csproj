@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Windows 冒烟只在本机运行，不作为发布包 -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputPath>..\..\Bin\WindowsSmoke</OutputPath>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\NewLife.UI\NewLife.UI.csproj" />
+    <ProjectReference Include="..\..\NewLife.UI.Windows\NewLife.UI.Windows.csproj" />
+  </ItemGroup>
+
+</Project>
