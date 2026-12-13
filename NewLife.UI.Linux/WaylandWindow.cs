@@ -86,6 +86,8 @@ public sealed class WaylandWindow : IDisposable
         _wmBase = WaylandNative.Bind(_registry, wmBaseGlobal.Name, "xdg_wm_base", Math.Min(wmBaseGlobal.Version, WaylandProtocol.Version));
         if (_compositor == IntPtr.Zero || _shm == IntPtr.Zero || _wmBase == IntPtr.Zero) return false;
 
+
+
         WaylandNative.SetListener(_wmBase, WaylandNative.ListenerKind.WmBasePing);
         WaylandNative.Roundtrip(_display);
 

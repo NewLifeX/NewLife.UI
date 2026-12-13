@@ -98,6 +98,12 @@ public static unsafe class WaylandNative
     [DllImport("libc", EntryPoint = "munmap", ExactSpelling = true)]
     private static extern Int32 MUnmap(IntPtr address, UIntPtr length);
 
+    [DllImport(Lib, EntryPoint = "wl_proxy_set_user_data", ExactSpelling = true)]
+    private static extern void ProxySetUserData(IntPtr proxy, IntPtr data);
+
+    [DllImport(Lib, EntryPoint = "wl_display_get_serial", ExactSpelling = true)]
+    private static extern UInt32 DisplayGetSerial(IntPtr display);
+
     [DllImport("libc", EntryPoint = "close", ExactSpelling = true)]
     private static extern Int32 CloseFd(Int32 fd);
 
@@ -184,32 +190,22 @@ public static unsafe class WaylandNative
         try
         {
             var iface = WlInterface.Find(interfaceName);
-            if (iface == IntPtr.Zero) return IntPtr.Zero;
+            var wlRegistry = WlInterface.Find("wl_registry");
+            if (iface == IntPtr.Zero || wlRegistry == IntPtr.Zero) return IntPtr.Zero;
 
-            // wl_registry_bind 是宏：wl_proxy_marshal_flags(registry, WL_REGISTRY_BIND=0, &wl_registry_interface, version, 0, name, interfaceName, version, iface)
-            // 注意最后一个参数是「被绑定接口的描述符」，返回对象类型由协议定义，不需要调用方提供 out 指针
-            var wlInterface = WlInterface.Find("wl_interface");
-            if (wlInterface == IntPtr.Zero) return IntPtr.Zero;
-
+            // bind 的三个协议参数依次为：全局名、接口名、版本；返回对象类型由接口描述符决定
             var nameBytes = System.Runtime.InteropServices.Marshal.StringToHGlobalAnsi(interfaceName);
-            var args = stackalloc Int64[6];
-            args[0] = name;
-            args[1] = nameBytes.ToInt64();
-            args[2] = version;
-            args[3] = iface.ToInt64();
-
-            // 第 5 个参数是新对象的存储位置：wl_proxy_marshal_flags 直接判空而不写入，
-            // 必须由调用方提供可写内存，否则返回空对象
-            var created = IntPtr.Zero;
-            args[4] = (Int64)(&created);
+            var args = AllocArgs(3);
             try
             {
-                // 返回对象的接口类型是 wl_interface，不是被绑定接口本身
-                ProxyMarshalFlags(registry, 0, wlInterface, version, 0, (IntPtr)args);
-                return created;
+                Set(args, 0, name);
+                Set(args, 1, nameBytes.ToInt64());
+                Set(args, 2, version);
+                return MarshalArray(registry, 0, wlRegistry, version, 0, args);
             }
             finally
             {
+                FreeArgs(args);
                 System.Runtime.InteropServices.Marshal.FreeHGlobal(nameBytes);
             }
         }
@@ -218,7 +214,6 @@ public static unsafe class WaylandNative
             return IntPtr.Zero;
         }
     }
-
     /// <summary>创建 wl_surface</summary>
     /// <param name="compositor">wl_compositor 对象</param>
     /// <returns>surface 指针</returns>
@@ -238,6 +233,32 @@ public static unsafe class WaylandNative
 
     /// <summary>通用代理调用：按 opcode 发送请求并可选收集新对象</summary>
     /// <param name="proxy">代理对象</param>
+    /// <summary>发一个不带返回对象的请求，参数按 8 字节槽位打包</summary>
+    /// <param name="proxy">代理对象</param>
+    /// <param name="opcode">请求序号</param>
+    /// <param name="args">参数值，按协议顺序</param>
+    /// <returns>发送成功为真</returns>
+    private static Boolean Send(IntPtr proxy, UInt32 opcode, params Int64[] args)
+    {
+        if (proxy == IntPtr.Zero) return false;
+
+        var slots = AllocArgs(args.Length);
+        try
+        {
+            for (var i = 0; i < args.Length; i++) Set(slots, i, args[i]);
+            MarshalArray(proxy, opcode, IntPtr.Zero, 0, 0, slots);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            FreeArgs(slots);
+        }
+    }
+
     /// <param name="opcode">请求序号</param>
     /// <param name="interfaceName">返回对象的接口名，可为空</param>
     /// <param name="version">接口版本</param>
@@ -250,20 +271,24 @@ public static unsafe class WaylandNative
         try
         {
             var iface = interfaceName == null ? IntPtr.Zero : WlInterface.Find(interfaceName);
-            return (IntPtr)ProxyMarshalFlags(proxy, opcode, iface, version, 0, args);
+            var arg = AllocArgs(1);
+            try
+            {
+                if (args != IntPtr.Zero) Set(arg, 0, args.ToInt64());
+                return MarshalArray(proxy, opcode, iface, version, 0, arg);
+            }
+            finally
+            {
+                FreeArgs(arg);
+            }
         }
         catch
         {
             return IntPtr.Zero;
         }
     }
-    /// <summary>创建共享内存缓冲：失败时返回 0，不抛异常</summary>
-    /// <param name="display">显示连接</param>
-    /// <param name="shm">wl_shm 对象</param>
-    /// <param name="width">像素宽度</param>
-    /// <param name="height">像素高度</param>
-    /// <param name="stride">行字节数</param>
-    /// <param name="pool">返回的 wl_shm_pool</param>
+
+
     /// <param name="buffer">返回的 wl_buffer</param>
     /// <returns>映射后的像素首地址</returns>
     public static IntPtr CreateShmBuffer(IntPtr display, IntPtr shm, Int32 width, Int32 height, Int32 stride, out IntPtr pool, out IntPtr buffer)
@@ -309,7 +334,7 @@ public static unsafe class WaylandNative
         var pointer = System.Runtime.InteropServices.Marshal.StringToHGlobalAnsi(title);
         try
         {
-            ProxyMarshalFlags(toplevel, 2, IntPtr.Zero, 0, 0, pointer);
+                Send(toplevel, 2, pointer.ToInt64());
         }
         catch
         {
@@ -329,7 +354,7 @@ public static unsafe class WaylandNative
 
         try
         {
-            SurfaceCommit(surface);
+            Send(surface, 6);
         }
         catch
         {
@@ -348,7 +373,7 @@ public static unsafe class WaylandNative
 
         try
         {
-            SurfaceDamageBuffer(surface, x, y, width, height);
+            Send(surface, 9, x, y, width, height);
         }
         catch
         {
@@ -366,7 +391,7 @@ public static unsafe class WaylandNative
 
         try
         {
-            SurfaceAttach(surface, buffer, x, y);
+            Send(surface, 1, buffer.ToInt64(), x, y);
         }
         catch
         {
@@ -442,6 +467,9 @@ public static unsafe class WaylandNative
     /// <summary>监听器种类</summary>
     public enum ListenerKind
     {
+        /// <summary>wl_registry：global/global_remove</summary>
+        RegistryGlobal,
+
         /// <summary>xdg_wm_base：ping</summary>
         WmBasePing,
 
@@ -467,11 +495,13 @@ public static unsafe class WaylandNative
     /// <summary>订阅了配置/关闭通知的窗口，事件回调在此做转发。</summary>
     internal static WaylandWindow? Window { get; set; }
 
+    private static IntPtr _registrySlots;
     private static IntPtr _wmBaseSlots;
     private static IntPtr _surfaceSlots;
     private static IntPtr _toplevelSlots;
 
     // 回调实例必须长期存活，否则原生侧调用时委托已被回收
+    private static readonly RegistryGlobalDelegate _registryGlobal = OnRegistryGlobal;
     private static readonly WmBasePingDelegate _wmBasePing = OnWmBasePing;
     private static readonly XdgSurfaceConfigureDelegate _surfaceConfigure = OnSurfaceConfigure;
     private static readonly ToplevelConfigureDelegate _toplevelConfigure = OnToplevelConfigure;
@@ -529,7 +559,7 @@ public static unsafe class WaylandNative
         // ping 必须回 pong，否则合成器判定客户端无响应
         try
         {
-            ProxyMarshalFlags(wmBase, 3, IntPtr.Zero, 0, 0, (IntPtr)(&serial));
+            Send(wmBase, 3, serial);
         }
         catch
         {
@@ -542,7 +572,7 @@ public static unsafe class WaylandNative
         LastConfigureSerial = serial;
         try
         {
-            ProxyMarshalFlags(xdgSurface, 4, IntPtr.Zero, 0, 0, (IntPtr)(&serial));
+            Send(xdgSurface, 4, serial);
         }
         catch
         {
@@ -564,10 +594,16 @@ public static unsafe class WaylandNative
         Window?.NotifyClosed();
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void GlobalCallback(IntPtr data, IntPtr registry, UInt32 name, IntPtr @interface, UInt32 version);
+    /// <summary>全局接口变化通知：本实现不依赖运行期新增接口，仅保持监听器注册以维持协议状态一致</summary>
+    /// <summary>全局接口变化通知：本实现不依赖运行期新增接口，仅保持监听器注册以维持协议状态一致</summary>
+    private static void OnRegistryGlobal(IntPtr data, IntPtr registry, UInt32 name, IntPtr @interface, UInt32 version)
+    {
+    }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void RegistryGlobalDelegate(IntPtr data, IntPtr registry, UInt32 name, IntPtr @interface, UInt32 version);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void GlobalCallback(IntPtr data, IntPtr registry, UInt32 name, IntPtr @interface, UInt32 version);
     private delegate void GlobalOrderCallback(IntPtr data, IntPtr registry, UInt32 name, IntPtr @interface, UInt32 version);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -657,6 +693,101 @@ public static unsafe class WaylandNative
         return result;
     }
 
+    /// <summary>取显示连接当前的序列号，用于 ping 回 pong</summary>
+    /// <param name="proxy">代理对象</param>
+    /// <param name="data">用户数据</param>
+    public static void SetUserData(IntPtr proxy, IntPtr data)
+    {
+        if (proxy == IntPtr.Zero) return;
+
+        try
+        {
+            ProxySetUserData(proxy, data);
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>取显示连接的 seria，用于 ping 回 pong</summary>
+    /// <param name="display">显示连接</param>
+    /// <returns>当前序列号</returns>
+    public static UInt32 GetSerial(IntPtr display) => display == IntPtr.Zero ? 0 : DisplayGetSerial(display);
+
     /// <summary>记录最近一次连接，供注册表枚举同步使用</summary>
     internal static IntPtr _lastDisplay;
+
+    #region wl_proxy_marshal_array_flags 封装
+
+    // 参数按 wl_argument 联合体布局打包：每参数占 8 字节槽位
+    [DllImport(Lib, EntryPoint = "wl_proxy_marshal_array_flags", ExactSpelling = true)]
+    private static extern IntPtr MarshalArrayFlags(IntPtr proxy, UInt32 opcode, IntPtr @interface, UInt32 version, UInt32 flags, IntPtr args);
+    // 代理对象统一按数组版传参
+
+    /// <summary>取消代理上的监听器</summary>
+    /// <param name="proxy">代理对象</param>
+    /// <returns>成功为真</returns>
+    public static Boolean RemoveListener(IntPtr proxy)
+    {
+        if (proxy == IntPtr.Zero) return false;
+
+        try
+        {
+            ProxyRemoveListener(proxy);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    [DllImport(Lib, EntryPoint = "wl_proxy_remove_listener", ExactSpelling = true)]
+    private static extern Int32 ProxyRemoveListener(IntPtr proxy);
+    /// <summary>wl_proxy_marshal_array_flags 的托管封装</summary>
+    /// <param name="proxy">代理对象</param>
+    /// <param name="opcode">请求序号</param>
+    /// <param name="interface">返回对象的接口类型，可为 0</param>
+    /// <param name="version">接口版本</param>
+    /// <param name="flags">编组标志，0 表示普通请求</param>
+    /// <param name="args">按 wl_argument 布局打包的参数数组</param>
+    /// <returns>新代理指针</returns>
+    internal static IntPtr MarshalArray(IntPtr proxy, UInt32 opcode, IntPtr @interface, UInt32 version, UInt32 flags, IntPtr args)
+    {
+        if (proxy == IntPtr.Zero) return IntPtr.Zero;
+
+        try
+        {
+            return MarshalArrayFlags(proxy, opcode, @interface, version, flags, args);
+        }
+        catch
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>分配一块清零的本地内存供参数数组使用，调用方负责释放</summary>
+    /// <param name="slots">槽位数</param>
+    /// <returns>内存指针</returns>
+    internal static IntPtr AllocArgs(Int32 slots)
+    {
+        var memory = System.Runtime.InteropServices.Marshal.AllocHGlobal(slots * 8);
+        new Span<Byte>((void*)memory, slots * 8).Clear();
+        return memory;
+    }
+
+    /// <summary>释放参数数组内存</summary>
+    /// <param name="memory">内存指针</param>
+    internal static void FreeArgs(IntPtr memory)
+    {
+        if (memory != IntPtr.Zero) System.Runtime.InteropServices.Marshal.FreeHGlobal(memory);
+    }
+
+    /// <summary>按位置写入一个 64 位参数槽</summary>
+    /// <param name="args">参数数组</param>
+    /// <param name="index">槽位下标</param>
+    /// <param name="value">参数值</param>
+    internal static void Set(IntPtr args, Int32 index, Int64 value) => ((Int64*)args)[index] = value;
+
+    #endregion
 }

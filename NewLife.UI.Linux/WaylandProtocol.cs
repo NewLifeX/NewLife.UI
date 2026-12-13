@@ -144,20 +144,27 @@ internal static unsafe class WaylandProtocol
             WriteMessage(eventPtr + i * messageSize, events[i]);
         }
 
-        var iface = Alloc(sizeof(WlInterface));
-        var span = new Span<Int64>((void*)iface, sizeof(WlInterface) / sizeof(Int64));
+        // wl_interface 布局（64 位）：name*, version(Int32), method_count(Int32), methods*,
+        // event_count(Int32), events*。Int32 字段后各跟 4 字节填充，因此按 Int64 下标写入
+        var iface = Alloc(48);
+        var span = new Span<Int64>((void*)iface, 6);
         span[0] = StringToHGlobalUtf8(name).ToInt64();
-        span[1] = Version;
-        span[2] = requests.Length;
-        span[3] = requestPtr.ToInt64();
-        span[4] = events.Length;
-        span[5] = eventPtr.ToInt64();
+        span[1] = Version | ((Int64)requests.Length << 32);
+        span[2] = requestPtr.ToInt64();
+        span[3] = events.Length;
+        span[4] = eventPtr.ToInt64();
+        span[5] = 0;
         return iface;
     }
 
+    /// <summary>取文档级常量：wl_interface 与 wl_message 的字节大小，供分配时使用</summary>
+    /// <returns>结构体字节大小</returns>
+    internal static (Int32 Interface, Int32 Message) Sizes => (sizeof(WlInterface), sizeof(WlMessage));
+
     private static void WriteMessage(IntPtr target, WlMessageSource message)
     {
-        var span = new Span<Int64>((void*)target, sizeof(WlMessage) / sizeof(Int64));
+        // wl_message 布局（64 位）：name*, signature*, types**。types 为指向接口指针数组的指针
+        var span = new Span<Int64>((void*)target, 3);
         span[0] = StringToHGlobalUtf8(message.Name).ToInt64();
         span[1] = StringToHGlobalUtf8(message.Signature).ToInt64();
         span[2] = IntPtr.Zero;
