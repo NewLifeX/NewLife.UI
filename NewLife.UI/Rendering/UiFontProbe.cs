@@ -69,11 +69,6 @@ public static class UiFontProbe
     /// <summary>判断字体是否含有汉字字形，用于把中文字体排在前面</summary>
     /// <param name="path">字体路径</param>
     /// <returns>含汉字字形为真</returns>
-    public static Boolean HasChineseGlyphPublic(String path) => HasChineseGlyph(path);
-
-    /// <summary>判断字体是否含有汉字字形，用于把中文字体排在前面</summary>
-    /// <param name="path">字体路径</param>
-    /// <returns>含汉字字形为真</returns>
     private static Boolean HasChineseGlyph(String path)
     {
         try

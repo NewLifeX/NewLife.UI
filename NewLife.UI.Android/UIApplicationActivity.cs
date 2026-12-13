@@ -35,9 +35,6 @@ public class UIApplicationActivity : Activity, ISurfaceHolderCallback
 
         // 移动端没有桌面字体目录，必须显式探测系统字体，否则文字不显示
         Theme.Fonts = Rendering.UiFontProbe.Detect();
-        global::Android.Util.Log.Info("NewLife.UI", $"ttc faces={Rendering.UiFontLibrary.CountFaces("/system/fonts/NotoSansCJK-Regular.ttc")} fonts={(Theme.Fonts == null ? -1 : Theme.Fonts.Fonts.Count)} cn={Rendering.UiFontProbe.HasChineseGlyphPublic("/system/fonts/NotoSansCJK-Regular.ttc")}");
-        var probe = Rendering.UiFontLibrary.LoadFace("/system/fonts/NotoSansCJK-Regular.ttc", 0, 14);
-        global::Android.Util.Log.Info("NewLife.UI", $"face0={(probe == null ? "null:" + Rendering.UiFontLibrary.LastError : probe.Font.FamilyName + "/" + probe.Font.GlyphCount + "/中" + probe.Font.GetGlyphIndex('中'))}");
 
         var surface = new SurfaceView(this);
         surface.Holder?.AddCallback(this);
@@ -89,7 +86,6 @@ public class UIApplicationActivity : Activity, ISurfaceHolderCallback
         {
             var frame = ImageFrame.Create(width, height, NewLife.Imaging.PixelFormat.Bgra32);
             _host.Render(frame, Theme);
-                        global::Android.Util.Log.Info("NewLife.UI", $"render {width}x{height} scale={Scaling} fonts={(Theme.Fonts == null ? "null" : Theme.Fonts.Fonts.Count.ToString())} names={String.Join(",", Theme.Fonts?.Fonts.Select(f => f.ToString()) ?? [])}");
 
             // 帧是 BGRA，Android 位图按 ARGB 解读，需先转成 RGBA 字节序
             using var bitmap = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888!);
