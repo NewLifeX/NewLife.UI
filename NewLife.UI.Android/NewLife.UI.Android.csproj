@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- 移动端目标框架在 Android 立项时切换为 net*-android；当前先用桌面 TFM 占位，保证解决方案可编译 -->
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- Android 平台包：真机/模拟器为目标。net8.0-android 已被官方停止支持，只构建 net10.0-android -->
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <SupportedOSPlatformVersion>36.0</SupportedOSPlatformVersion>
     <AssemblyTitle>NewLife UI Android</AssemblyTitle>
-    <Description>Android platform back-end for NewLife.UI: JNI activity lifecycle and Surface presentation. 新生命界面框架 Android 平台后端。</Description>
+    <Description>Android platform back-end for NewLife.UI: activity lifecycle, Surface presentation and JNI interop. 新生命界面框架 Android 平台后端。</Description>
     <PackageId>NewLife.UI.Android</PackageId>
-    <PackageDescription>Android platform back-end for NewLife.UI: JNI activity lifecycle and Surface presentation. 新生命界面框架 Android 平台后端。</PackageDescription>
+    <PackageDescription>Android platform back-end for NewLife.UI: activity lifecycle, Surface presentation and JNI interop. 新生命界面框架 Android 平台后端。</PackageDescription>
     <PackageTags>UI;Android;界面;移动端;新生命团队;NewLife;$(AssemblyName)</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

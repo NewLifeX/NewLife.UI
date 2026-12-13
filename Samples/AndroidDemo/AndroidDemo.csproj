@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>36.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.newlifex.ui.demo</ApplicationId>
+    <ApplicationTitle>NewLife.UI Demo</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <OutputPath>..\..\Bin\AndroidDemo</OutputPath>
+    <IsPackable>false</IsPackable>
+    <!-- 关闭 Fast Deployment：调试包必须自带程序集，否则 adb install 后启动即退出 -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\NewLife.UI\NewLife.UI.csproj" />
+    <ProjectReference Include="..\..\NewLife.UI.Android\NewLife.UI.Android.csproj" />
+  </ItemGroup>
+
+</Project>

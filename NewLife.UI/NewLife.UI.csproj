@@ -22,11 +22,11 @@
       该目录不存在（CI、独立克隆、打包）时回落到 NuGet 正式版，保证外部使用者不受影响。
       参考 NewLife.Cube.React 引用 NewLife.Cube、Stardust 引用 NewLife.Remoting 的同一写法。
     -->
-    <ProjectReference Include="..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj"
-                      Condition="Exists('..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj')" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj"
+                      Condition="Exists('$(MSBuildThisFileDirectory)..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj')" />
   </ItemGroup>
 
-  <ItemGroup Condition="!Exists('..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj')">
+  <ItemGroup Condition="!Exists('$(MSBuildThisFileDirectory)..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj')">
     <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1209" />
   </ItemGroup>
 

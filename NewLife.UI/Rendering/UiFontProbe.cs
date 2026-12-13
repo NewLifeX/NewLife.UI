@@ -1,3 +1,4 @@
+using NewLife.Imaging.Fonts;
 using NewLife.Imaging.Rendering;
 
 namespace NewLife.UI.Rendering;
@@ -33,7 +34,15 @@ public static class UiFontProbe
         "/Library/Fonts/Arial Unicode.ttf",
     ];
 
-    /// <summary>按当前操作系统探测一个可用的默认字体集合</summary>
+    private static readonly String[] _androidFonts =
+    [
+        // Android 的中文字形只在 NotoSansCJK 里，TTC 由 Imaging 按集合解析取第一个字体
+        "/system/fonts/NotoSansCJK-Regular.ttc",
+        "/system/fonts/DroidSans.ttf",
+        "/system/fonts/Roboto-Regular.ttf",
+    ];
+
+    /// <summary>按当前操作系统探测一个可用的默认字体集合；中文字形所在的字体排在最前</summary>
     /// <param name="size">字号，逻辑像素</param>
     /// <returns>字体集合；找不到任何字体时返回 null</returns>
     public static RenderFontCollection? Detect(Double size = 14)
@@ -42,11 +51,60 @@ public static class UiFontProbe
         {
             PlatformID.Win32NT => _windowsFonts,
             PlatformID.MacOSX => _macFonts,
+            // Android 底层是 Linux，靠系统字体目录区分
+            PlatformID.Unix when IsAndroid() => _androidFonts,
             PlatformID.Unix => _linuxFonts,
             _ => [],
         };
 
-        return Load(candidates, size, null);
+        // 中文字形不一定在首个候选中（Android 的 CJK 集合、Linux 的多语言字体），先按实际字形排序
+        var ordered = candidates
+            .Where(File.Exists)
+            .OrderByDescending(path => HasChineseGlyph(path))
+            .ToArray();
+
+        return Load(ordered, size, null);
+    }
+
+    /// <summary>判断字体是否含有汉字字形，用于把中文字体排在前面</summary>
+    /// <param name="path">字体路径</param>
+    /// <returns>含汉字字形为真</returns>
+    public static Boolean HasChineseGlyphPublic(String path) => HasChineseGlyph(path);
+
+    /// <summary>判断字体是否含有汉字字形，用于把中文字体排在前面</summary>
+    /// <param name="path">字体路径</param>
+    /// <returns>含汉字字形为真</returns>
+    private static Boolean HasChineseGlyph(String path)
+    {
+        try
+        {
+            // 逐个面检查，任一面含汉字即认为该字体可用于中文
+            var faces = UiFontLibrary.CountFaces(path);
+            for (var i = 0; i < faces; i++)
+            {
+                var font = UiFontLibrary.LoadFace(path, i, 14);
+                if (font != null && font.GetGlyphIndex('中') > 0) return true;
+            }
+        }
+        catch
+        {
+            // 无法读取时按不含汉字处理
+        }
+
+        return false;
+    }
+
+    /// <summary>当前是否运行在 Android 上</summary>
+    private static Boolean IsAndroid()
+    {
+        try
+        {
+            return Directory.Exists("/system/fonts") && File.Exists("/system/build.prop");
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>按给定路径列表加载字体集合，供宿主指定自有字体或测试注入</summary>
@@ -63,16 +121,16 @@ public static class UiFontProbe
         {
             if (path.IsNullOrEmpty() || !File.Exists(path)) continue;
 
-            try
+            // TTC 集合按面逐个加载，取第一个能解析成功的面作为该字体的代表
+            var faces = UiFontLibrary.CountFaces(path);
+            for (var i = 0; i < faces; i++)
             {
-                // TTC 集合暂按第一个字体读取；字体族选择留给后续按书写系统补全
-                var font = RenderFont.FromFile(path, (Single)size);
+                var font = UiFontLibrary.LoadFace(path, i, size);
+                if (font == null) continue;
+
                 list.Add(font);
                 register?.Invoke(font);
-            }
-            catch
-            {
-                // 字体文件存在但解析失败时继续尝试下一个候选，探测不应中断界面渲染
+                break;
             }
         }
 
