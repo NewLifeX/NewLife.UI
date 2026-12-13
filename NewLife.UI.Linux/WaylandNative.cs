@@ -300,8 +300,8 @@ public static unsafe class WaylandNative
             var args = AllocArgs(2);
             try
             {
-                // 第一个槽位是新对象，由库按 interface 参数填充；第二个是父 wl_surface
-                Set(args, 0, 0);
+                // 第一个槽位是新对象占位（库按 interface 参数创建代理），第二个是父 wl_surface
+                Set(args, 0, iface.ToInt64());
                 Set(args, 1, surface.ToInt64());
                 return MarshalArray(shell, 2, iface, version, 0, args);
             }
@@ -332,6 +332,8 @@ public static unsafe class WaylandNative
             var args = AllocArgs(1);
             try
             {
+                // new_id 槽位放接口描述符，库据此创建代理
+                Set(args, 0, iface.ToInt64());
                 return MarshalArray(xdgSurface, 1, iface, version, 0, args);
             }
             finally
@@ -422,10 +424,44 @@ public static unsafe class WaylandNative
         {
             if (Ftruncate(fd, size) != 0) return IntPtr.Zero;
 
-            pool = ShmCreatePool(shm, fd, size);
+            // wl_shm_create_pool / wl_shm_pool_create_buffer 都是静态内联函数，
+            // 没有导出符号，必须走数组版 marshal（参数：new_id, fd, size）
+            var poolIface = WlInterface.Find("wl_shm_pool");
+            if (poolIface == IntPtr.Zero) return IntPtr.Zero;
+
+            var poolArgs = AllocArgs(3);
+            try
+            {
+                Set(poolArgs, 0, poolIface.ToInt64());
+                Set(poolArgs, 1, fd);
+                Set(poolArgs, 2, size);
+                pool = MarshalArray(shm, 0, poolIface, 1, 0, poolArgs);
+            }
+            finally
+            {
+                FreeArgs(poolArgs);
+            }
             if (pool == IntPtr.Zero) return IntPtr.Zero;
 
-            buffer = ShmPoolCreateBuffer(pool, 0, width, height, stride, Argb8888);
+            // create_buffer 参数：new_id, offset, width, height, stride, format
+            var bufferIface = WlInterface.Find("wl_buffer");
+            if (bufferIface == IntPtr.Zero) return IntPtr.Zero;
+
+            var bufferArgs = AllocArgs(6);
+            try
+            {
+                Set(bufferArgs, 0, bufferIface.ToInt64());
+                Set(bufferArgs, 1, 0);
+                Set(bufferArgs, 2, width);
+                Set(bufferArgs, 3, height);
+                Set(bufferArgs, 4, stride);
+                Set(bufferArgs, 5, Argb8888);
+                buffer = MarshalArray(pool, 0, bufferIface, 1, 0, bufferArgs);
+            }
+            finally
+            {
+                FreeArgs(bufferArgs);
+            }
             if (buffer == IntPtr.Zero) return IntPtr.Zero;
 
             var data = MMap(IntPtr.Zero, (UIntPtr)size, 3, 1, fd, 0);

@@ -74,6 +74,9 @@ public sealed class WaylandWindow : IDisposable
         _display = WaylandNative.Connect();
         if (_display == IntPtr.Zero) return false;
 
+        // 事件回调通过静态引用回传，必须先挂上当前窗口实例
+        WaylandNative.Window = this;
+
         _registry = WaylandNative.GetRegistry(_display);
         if (_registry == IntPtr.Zero) return false;
 
@@ -101,15 +104,18 @@ public sealed class WaylandWindow : IDisposable
         _xdgSurface = WaylandNative.CreateXdgSurface(_wmBase, _surface, ShellVersion);
         if (_xdgSurface == IntPtr.Zero) return false;
 
+        // listener 必须在 get_toplevel 之前挂上：合成器的 configure 可能在对象创建后立刻到达
+        WaylandNative.SetListener(_xdgSurface, WaylandNative.ListenerKind.XdgSurfaceConfigure);
+
         _toplevel = WaylandNative.CreateXdgToplevel(_xdgSurface, ShellVersion);
         if (_toplevel == IntPtr.Zero) return false;
 
-        WaylandNative.SetListener(_xdgSurface, WaylandNative.ListenerKind.XdgSurfaceConfigure);
         WaylandNative.SetListener(_toplevel, WaylandNative.ListenerKind.ToplevelConfigure);
 
-        WaylandNative.SetTitle(_toplevel, Title);
+        // 先不设标题，最小化验证 commit 是否触发 configure
+
+        // 合成器只在收到 commit 后回 configure；轮询 dispatch 需要连接处于可读状态
         WaylandNative.CommitSurface(_surface);
-        // 空 surface 的首次 commit 是触发 configure 的必要条件，必须立刻送出
         WaylandNative.Flush(_display);
 
         // create 阶段只等一次配置：合成器下发首帧尺寸后才能分配缓冲
@@ -155,7 +161,8 @@ public sealed class WaylandWindow : IDisposable
         var limit = Environment.TickCount64 + milliseconds;
         while (_configured == 0 && Environment.TickCount64 < limit && _display != IntPtr.Zero)
         {
-            WaylandNative.DispatchPending(_display);
+            // roundtrip 内含 flush + dispatch，与原生参考实现一致；
+            // 额外的 dispatch_pending 会打乱事件与 serial 的对应关系
             if (!WaylandNative.Roundtrip(_display)) break;
         }
 
