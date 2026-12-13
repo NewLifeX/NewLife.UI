@@ -1,0 +1,95 @@
+using NewLife.UI.Layout;
+
+namespace NewLife.UI.Controls;
+
+/// <summary>可参与布局与绘制的控件基类。布局沿用 Measure/Arrange 两阶段，样式驱动属性</summary>
+public abstract class Control : UiElement
+{
+    #region 属性
+    /// <summary>外边距</summary>
+    public UiThickness Margin { get; set; }
+
+    /// <summary>内边距</summary>
+    public UiThickness Padding { get; set; }
+
+    /// <summary>布局范围，由父容器在 Arrange 阶段写入</summary>
+    public UiRect LayoutSlot { get; internal set; }
+    #endregion
+
+    #region 布局
+    /// <summary>测量自身与子树所需尺寸</summary>
+    /// <param name="available">父容器给出的可用尺寸</param>
+    /// <returns>期望尺寸</returns>
+    public UiSize Measure(UiSize available)
+    {
+        if (!IsLayoutVisible)
+        {
+            DesiredSize = UiSize.Zero;
+            ClearInvalidation(UiInvalidation.Measure | UiInvalidation.Arrange);
+            return DesiredSize;
+        }
+
+        var inner = new UiSize(
+            Math.Max(0, available.Width - Margin.Horizontal - Padding.Horizontal),
+            Math.Max(0, available.Height - Margin.Vertical - Padding.Vertical));
+        var content = MeasureCore(inner);
+        DesiredSize = new UiSize(
+            content.Width + Margin.Horizontal + Padding.Horizontal,
+            content.Height + Margin.Vertical + Padding.Vertical);
+        ClearInvalidation(UiInvalidation.Measure);
+        return DesiredSize;
+    }
+
+    /// <summary>排布自身与子树，写入最终位置与尺寸</summary>
+    /// <param name="finalRect">父容器给定的最终矩形</param>
+    public void Arrange(UiRect finalRect)
+    {
+        LayoutSlot = finalRect;
+        if (!IsLayoutVisible)
+        {
+            Bounds = UiRect.Empty;
+            ClearInvalidation(UiInvalidation.Arrange);
+            return;
+        }
+
+        Bounds = new UiRect(
+            finalRect.X + Margin.Left,
+            finalRect.Y + Margin.Top,
+            Math.Max(0, finalRect.Width - Margin.Horizontal),
+            Math.Max(0, finalRect.Height - Margin.Vertical));
+        ArrangeCore(new UiRect(
+            Bounds.X + Padding.Left,
+            Bounds.Y + Padding.Top,
+            Math.Max(0, Bounds.Width - Padding.Horizontal),
+            Math.Max(0, Bounds.Height - Padding.Vertical)));
+        ClearInvalidation(UiInvalidation.Arrange | UiInvalidation.Render);
+    }
+
+    /// <summary>测量内容，子类覆写；默认按子元素外扩</summary>
+    /// <param name="available">去掉边距后的可用尺寸</param>
+    /// <returns>内容尺寸</returns>
+    protected virtual UiSize MeasureCore(UiSize available)
+    {
+        var width = 0d;
+        var height = 0d;
+        foreach (var child in Children)
+        {
+            if (child is not Control control) continue;
+            var size = control.Measure(available);
+            width = Math.Max(width, size.Width);
+            height = Math.Max(height, size.Height);
+        }
+        return new UiSize(width, height);
+    }
+
+    /// <summary>排布内容，子类覆写；默认把全部子元素铺满</summary>
+    /// <param name="rect">去掉边距与内边距后的矩形</param>
+    protected virtual void ArrangeCore(UiRect rect)
+    {
+        foreach (var child in Children)
+        {
+            if (child is Control control) control.Arrange(rect);
+        }
+    }
+    #endregion
+}

@@ -1,0 +1,70 @@
+using NewLife.UI.Layout;
+
+namespace NewLife.UI.Controls;
+
+/// <summary>网格容器：按行列均分可用空间，子元素依次填入
+/// <remarks>最小实现只做均分网格；跨行跨列与自动尺寸留作扩展点</remarks></summary>
+public class Grid : Panel
+{
+    /// <summary>列数，至少为 1</summary>
+    public Int32 Columns { get; set; } = 1;
+
+    /// <summary>行数，0 表示按子元素数量自动推算</summary>
+    public Int32 Rows { get; set; }
+
+    /// <summary>列间距</summary>
+    public Double ColumnSpacing { get; set; }
+
+    /// <summary>行间距</summary>
+    public Double RowSpacing { get; set; }
+
+    /// <summary>按均分格子测量子元素</summary>
+    /// <param name="available">可用尺寸</param>
+    /// <returns>内容尺寸</returns>
+    protected override UiSize MeasureCore(UiSize available)
+    {
+        var columns = Math.Max(1, Columns);
+        var cellWidth = Double.IsFinite(available.Width) ? Math.Max(0, (available.Width - ColumnSpacing * (columns - 1)) / columns) : Double.PositiveInfinity;
+        var width = 0d;
+        var height = 0d;
+        var index = 0;
+
+        foreach (var child in Children)
+        {
+            if (child is not Control control) continue;
+
+            var size = control.Measure(new UiSize(cellWidth, Double.PositiveInfinity));
+            width = Math.Max(width, size.Width);
+            if (index % columns == columns - 1) height += size.Height + RowSpacing;
+            index++;
+        }
+
+        var rows = Math.Max(1, Rows > 0 ? Rows : (index + columns - 1) / columns);
+        return new UiSize(width * columns + ColumnSpacing * (columns - 1), height > 0 ? height - RowSpacing : rows * 0);
+    }
+
+    /// <summary>按均分格子排布子元素</summary>
+    /// <param name="rect">可用矩形</param>
+    protected override void ArrangeCore(UiRect rect)
+    {
+        var columns = Math.Max(1, Columns);
+        var rows = Math.Max(1, Rows > 0 ? Rows : (Children.Count + columns - 1) / columns);
+        var cellWidth = Math.Max(0, (rect.Width - ColumnSpacing * (columns - 1)) / columns);
+        var cellHeight = Math.Max(0, (rect.Height - RowSpacing * (rows - 1)) / rows);
+
+        var index = 0;
+        foreach (var child in Children)
+        {
+            if (child is not Control control) continue;
+
+            var row = index / columns;
+            var column = index % columns;
+            control.Arrange(new UiRect(
+                rect.X + column * (cellWidth + ColumnSpacing),
+                rect.Y + row * (cellHeight + RowSpacing),
+                cellWidth,
+                cellHeight));
+            index++;
+        }
+    }
+}
