@@ -2,6 +2,7 @@ using NewLife.UI.Layout;
 using NewLife.UI.Linux;
 
 Console.WriteLine("wayland=" + WaylandSession.Probe().ToString().Replace(Environment.NewLine, " | "));
+
 using var window = new LinuxWindow("NewLife.UI", 480, 320);
 
 if (DisplayServerProbe.Detect() == DisplayServer.Wayland)
