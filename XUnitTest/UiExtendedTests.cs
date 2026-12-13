@@ -343,4 +343,21 @@ public class DirtyRegionTests
         Assert.False(rect.IsEmpty);
         Assert.Equal(button.GetBoundsInWindow().Width, rect.Width);
     }
+
+    [Fact]
+    [DisplayName("尺寸未知的元素失效退化为整窗重绘")]
+    public void RenderInvalidation_UnknownBounds_FallsBackToFullWindow()
+    {
+        var root = new StackPanel();
+        root.Children.Add(new Button { Content = "A" });
+        var host = new OffscreenHost(root, new UiSize(200, 200));
+        host.RunLayout();
+
+        // 尚未排布的元素拿不到窗口矩形，按局部脏区累积会把残留像素留在屏幕上，必须退化成整窗
+        var detached = new Button { Content = "B" };
+        host.RequestInvalidate(detached, UiInvalidation.Render);
+
+        Assert.True(host.DirtyRegion.IsEmpty);
+        Assert.True(host.RenderRequested);
+    }
 }

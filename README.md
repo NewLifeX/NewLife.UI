@@ -46,6 +46,8 @@ File.WriteAllBytes("ui.png", png);
 
 Targets `net8.0` and `net10.0`. Platform packages are named after the operating system, not the window protocol.
 
+`Samples/UiDemo` is the cross-platform showcase: it opens a real window on Windows and Linux (Mac Catalyst for macOS) and renders the same element tree with the same look everywhere. Pass `--once --png out.png` to render one frame headlessly for CI.
+
 ## Packages
 
 | Package | Role |
@@ -217,7 +219,7 @@ Issues and pull requests are welcome. Please run the same checks as CI before su
 dotnet build NewLife.UI.slnx -c Release
 dotnet test XUnitTest/XUnitTest.csproj -c Release
 dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0
-dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- Bin
+dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- --once --png Bin/ui-demo.png
 pwsh -File Tools/Scripts/check-readmes.ps1
 ```
 

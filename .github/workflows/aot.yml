@@ -50,5 +50,6 @@ jobs:
       shell: pwsh
       run: |
         $exe = if ($env:RUNNER_OS -eq 'Windows') { 'out/aot/UiDemo.exe' } else { 'out/aot/UiDemo' }
-        & $exe
+        # 无头模式渲染一帧，避免在 CI 上打开窗口
+        & $exe --once
         if ($LASTEXITCODE -ne 0) { throw "AOT binary exited with $LASTEXITCODE" }

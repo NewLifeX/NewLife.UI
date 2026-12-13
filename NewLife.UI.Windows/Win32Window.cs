@@ -30,8 +30,17 @@ public sealed class Win32Window : IDisposable
     /// <summary>鼠标事件，参数为（逻辑坐标，事件类型）</summary>
     public event EventHandler<(Double X, Double Y, Int32 Message)>? Pointer;
 
+    /// <summary>滚轮事件，参数为（逻辑坐标，滚动增量，正数向下）</summary>
+    public event EventHandler<(Double X, Double Y, Double Delta)>? Wheel;
+
+    /// <summary>键盘事件，参数为（原始消息号，虚拟键码/字符码，修饰键状态）</summary>
+    public event EventHandler<(Int32 Message, Int32 KeyCode, Boolean Shift, Boolean Control)>? Keyboard;
+
     /// <summary>是否优先使用 Direct2D 呈现；系统不可用时自动回落到 GDI</summary>
     public Boolean UseDirect2D { get; set; } = true;
+
+    /// <summary>背景是否由界面自行铺满；为真时跳过系统擦除，避免闪烁</summary>
+    public Boolean SuppressEraseBackground { get; set; } = true;
 
     /// <summary>当前实际使用的呈现后端，供冒烟与诊断输出</summary>
     public String PresenterName => _d2dPresenter?.IsReady == true ? "Direct2D" : "GDI";
@@ -162,8 +171,8 @@ public sealed class Win32Window : IDisposable
                     if (width > 0 && height > 0)
                     {
                         ClientSize = new Layout.UiSize(width / Scaling, height / Scaling);
-                        ClientSizeChanged?.Invoke(this, ClientSize);
                         _frame = null;
+                        ClientSizeChanged?.Invoke(this, ClientSize);
                     }
                     return IntPtr.Zero;
                 }
@@ -175,6 +184,8 @@ public sealed class Win32Window : IDisposable
                         EnsureFrame();
                         if (_frame != null)
                         {
+                            // Paint 回调里由界面自行完成布局与坏点区域重绘，窗口只负责把帧贴上去；
+                            // 界面在回调里会顺带记录本次实际重绘区域，供截屏与诊断
                             Paint?.Invoke(this, _frame);
 
                             // 优先用 Direct2D 贴图，不可用或失败时退回 GDI
@@ -214,12 +225,40 @@ public sealed class Win32Window : IDisposable
             case WindowMessages.WM_LBUTTONDOWN:
             case WindowMessages.WM_LBUTTONUP:
             case WindowMessages.WM_MOUSEMOVE:
+            case WindowMessages.WM_RBUTTONDOWN:
+            case WindowMessages.WM_RBUTTONUP:
                 {
                     var x = unchecked((Int16)(lParam.ToInt32() & 0xFFFF)) / Scaling;
                     var y = unchecked((Int16)((lParam.ToInt32() >> 16) & 0xFFFF)) / Scaling;
                     Pointer?.Invoke(this, (x, y, msg));
                     return IntPtr.Zero;
                 }
+            case WindowMessages.WM_MOUSEWHEEL:
+                {
+                    // 滚轮消息附带的是屏幕坐标，先换算到客户区再除以缩放
+                    var screenX = unchecked((Int16)(lParam.ToInt32() & 0xFFFF));
+                    var screenY = unchecked((Int16)((lParam.ToInt32() >> 16) & 0xFFFF));
+                    var point = new POINT { X = screenX, Y = screenY };
+                    NativeMethods.ScreenToClient(hWnd, ref point);
+                    var delta = unchecked((Int16)((wParam.ToInt64() >> 16) & 0xFFFF));
+
+                    // Windows 正数表示远离用户（向上），界面约定正数向下，这里取反
+                    Wheel?.Invoke(this, (point.X / Scaling, point.Y / Scaling, -delta / 120d));
+                    return IntPtr.Zero;
+                }
+            case WindowMessages.WM_KEYDOWN:
+            case WindowMessages.WM_KEYUP:
+            case WindowMessages.WM_CHAR:
+                {
+                    var shift = (NativeMethods.GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                    var control = (NativeMethods.GetKeyState(VK_CONTROL) & 0x8000) != 0;
+                    Keyboard?.Invoke(this, (msg, unchecked((Int32)wParam.ToInt64()), shift, control));
+                    return IntPtr.Zero;
+                }
+            case WindowMessages.WM_ERASEBKGND:
+                // 由界面自行铺满整窗，跳过系统擦除，避免闪烁
+                if (SuppressEraseBackground) return (IntPtr)1;
+                break;
             case WindowMessages.WM_CLOSE:
                 NativeMethods.DestroyWindow(hWnd);
                 return IntPtr.Zero;
@@ -236,6 +275,9 @@ public sealed class Win32Window : IDisposable
         var dpi = _handle != IntPtr.Zero ? (Int32)NativeMethods.GetDpiForWindow(_handle) : (Int32)NativeMethods.GetDpiForSystem();
         Scaling = dpi <= 0 ? 1 : dpi / 96d;
     }
+
+    private const Int32 VK_SHIFT = 0x10;
+    private const Int32 VK_CONTROL = 0x11;
 
     private void EnsureFrame()
     {

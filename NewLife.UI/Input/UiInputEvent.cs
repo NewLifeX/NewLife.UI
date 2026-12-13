@@ -60,10 +60,10 @@ public sealed class UiInputEvent
     public Double Y { get; init; }
 
     /// <summary>鼠标按键</summary>
-    public UiPointerButton Button { get; init; }
+    public UiPointerButton Button { get; set; }
 
     /// <summary>滚轮增量，正数向下</summary>
-    public Double Delta { get; init; }
+    public Double Delta { get; set; }
 
     /// <summary>虚拟键码或字符编码</summary>
     public Int32 KeyCode { get; init; }
@@ -94,9 +94,10 @@ public sealed class UiInputEvent
     /// <param name="x">横坐标</param>
     /// <param name="y">纵坐标</param>
     /// <param name="button">鼠标按键</param>
+    /// <param name="delta">滚轮增量，正数向下；非滚轮事件忽略</param>
     /// <returns>输入事件</returns>
-    public static UiInputEvent Pointer(UiInputEventType type, Double x, Double y, UiPointerButton button = UiPointerButton.None) =>
-        new() { Type = type, X = x, Y = y, Button = button };
+    public static UiInputEvent Pointer(UiInputEventType type, Double x, Double y, UiPointerButton button = UiPointerButton.None, Double delta = 0) =>
+        new() { Type = type, X = x, Y = y, Button = button, Delta = delta };
 
     /// <summary>创建键盘事件，坐标沿用焦点元素的中心，便于既有冒泡逻辑复用</summary>
     /// <param name="type">事件类型，按键或文本输入</param>

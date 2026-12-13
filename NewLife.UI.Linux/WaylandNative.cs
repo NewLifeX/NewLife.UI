@@ -220,6 +220,12 @@ public static unsafe class WaylandNative
     /// <param name="interfaceName">接口名，如 "wl_compositor"</param>
     /// <param name="version">版本</param>
     /// <returns>绑定后的对象指针</returns>
+    /// <summary>按接口名与版本绑定对象；绑定结果可通过 <see cref="BindHook"/> 观测</summary>
+    /// <param name="registry">注册表</param>
+    /// <param name="name">全局名</param>
+    /// <param name="interfaceName">接口名</param>
+    /// <param name="version">版本</param>
+    /// <returns>新代理指针，失败为 0</returns>
     public static IntPtr Bind(IntPtr registry, UInt32 name, String interfaceName, UInt32 version)
     {
         if (registry == IntPtr.Zero || interfaceName == null) return IntPtr.Zero;
@@ -233,6 +239,9 @@ public static unsafe class WaylandNative
 
             // bind 的四个协议参数：全局名、接口名、版本、接口描述符。
             // 返回值是新代理，其接口类型由 marshal 的 interface 参数决定，必须传被绑定的接口本身
+            // bind 的 types 槽位会被库当作要中转的对象描述符，指向未命名占位即可（不校验真实类型）；
+            // 若填 wl_registry 本身，库会把它当成对象参数参与中转，触发对空对象的间接调用
+            var typeSlot = WaylandProtocol.Unknown;
             var nameBytes = System.Runtime.InteropServices.Marshal.StringToHGlobalAnsi(interfaceName);
             var args = AllocArgs(4);
             try
@@ -240,8 +249,12 @@ public static unsafe class WaylandNative
                 Set(args, 0, name);
                 Set(args, 1, nameBytes.ToInt64());
                 Set(args, 2, version);
-                Set(args, 3, iface.ToInt64());
-                return MarshalArray(registry, 0, iface, version, 0, args);
+                // 接口参数槽放 wl_registry 描述符：bind 的签名是 usun，库只校验该槽非空，
+                // 新代理的类型由 marshal 的 interface 参数决定，用 wl_registry 最稳妥
+                Set(args, 3, typeSlot.ToInt64());
+                var proxy = MarshalArray(registry, 0, iface, version, 0, args);
+                BindHook?.Invoke(interfaceName, proxy);
+                return proxy;
             }
             finally
             {
@@ -598,6 +611,96 @@ public static unsafe class WaylandNative
         }
     }
 
+    /// <summary>绑定 wl_seat 并订阅能力事件</summary>
+    /// <param name="registry">注册表</param>
+    /// <param name="name">全局名</param>
+    /// <param name="version">广播版本</param>
+    /// <returns>seat 代理指针</returns>
+    public static IntPtr BindSeat(IntPtr registry, UInt32 name, UInt32 version)
+    {
+        var seat = Bind(registry, name, "wl_seat", Math.Min(version, 7));
+        if (seat != IntPtr.Zero) SetListener(seat, ListenerKind.SeatCapabilities);
+        return seat;
+    }
+
+    /// <summary>从 seat 取指针对象并订阅指针事件</summary>
+    /// <param name="seat">wl_seat</param>
+    /// <returns>指针代理指针</returns>
+    public static IntPtr GetPointer(IntPtr seat)
+    {
+        if (seat == IntPtr.Zero) return IntPtr.Zero;
+
+        var pointer = Marshal(seat, 0, "wl_pointer", 7, IntPtr.Zero);
+        if (pointer != IntPtr.Zero) SetListener(pointer, ListenerKind.Pointer);
+        return pointer;
+    }
+
+    /// <summary>从 seat 取键盘对象并订阅键盘事件</summary>
+    /// <param name="seat">wl_seat</param>
+    /// <returns>键盘代理指针</returns>
+    public static IntPtr GetKeyboard(IntPtr seat)
+    {
+        if (seat == IntPtr.Zero) return IntPtr.Zero;
+
+        var keyboard = Marshal(seat, 1, "wl_keyboard", 7, IntPtr.Zero);
+        if (keyboard != IntPtr.Zero) SetListener(keyboard, ListenerKind.Keyboard);
+        return keyboard;
+    }
+
+    /// <summary>等待事件到达。与 wl_display_dispatch_pending 不同，它会阻塞到有事件可读为止</summary>
+    /// <param name="display">显示连接</param>
+    /// <returns>真实事件数，-1 表示连接失败</returns>
+    public static Int32 Dispatch(IntPtr display)
+    {
+        if (display == IntPtr.Zero) return -1;
+
+        try
+        {
+            return DisplayDispatch(display);
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
+    [DllImport(Lib, EntryPoint = "wl_display_dispatch", ExactSpelling = true)]
+    private static extern Int32 DisplayDispatch(IntPtr display);
+
+    [DllImport(Lib, EntryPoint = "wl_display_prepare_read", ExactSpelling = true)]
+    private static extern Int32 DisplayPrepareRead(IntPtr display);
+
+    [DllImport(Lib, EntryPoint = "wl_display_read_events", ExactSpelling = true)]
+    private static extern Int32 DisplayReadEvents(IntPtr display);
+
+    [DllImport(Lib, EntryPoint = "wl_display_cancel_read", ExactSpelling = true)]
+    private static extern void DisplayCancelRead(IntPtr display);
+
+    [DllImport(Lib, EntryPoint = "wl_display_get_fd", ExactSpelling = true)]
+    private static extern Int32 DisplayGetFd(IntPtr display);
+
+    /// <summary>取显示连接的文件描述符，供窗口用 poll 做超时等待</summary>
+    /// <param name="display">显示连接</param>
+    /// <returns>文件描述符</returns>
+    public static Int32 GetDisplayFd(IntPtr display) => display == IntPtr.Zero ? -1 : DisplayGetFd(display);
+
+    /// <summary>读取并派发已就绪事件，不阻塞；供 poll 返回可读后的调用</summary>
+    /// <param name="display">显示连接</param>
+    /// <returns>读取的事件数</returns>
+    public static Int32 ReadEvents(IntPtr display)
+    {
+        if (display == IntPtr.Zero) return 0;
+
+        if (DisplayPrepareRead(display) < 0) return 0;
+        if (DisplayReadEvents(display) < 0)
+        {
+            DisplayCancelRead(display);
+            return 0;
+        }
+
+        return DisplayDispatchPending(display);
+    }
+
     /// <summary>为代理绑定单一事件回调。xdg_wm_base、xdg_surface、xdg_toplevel 的事件槽位很少，
     /// 每种对象只保留一个监听器，多余槽位填 0</summary>
     /// <param name="proxy">代理对象</param>
@@ -632,6 +735,51 @@ public static unsafe class WaylandNative
 
         /// <summary>xdg_toplevel：configure/close</summary>
         ToplevelConfigure,
+
+        /// <summary>wl_seat：capabilities/name</summary>
+        SeatCapabilities,
+
+        /// <summary>wl_pointer：enter/leave/motion/button/axis/...</summary>
+        Pointer,
+
+        /// <summary>wl_keyboard：keymap/enter/leave/key/modifiers/...</summary>
+        Keyboard,
+    }
+
+    /// <summary>输入设备状态转发目标，由平台窗口实现</summary>
+    public interface IWaylandInputSink
+    {
+        /// <summary>指针进入窗口</summary>
+        /// <param name="x">逻辑横坐标</param>
+        /// <param name="y">逻辑纵坐标</param>
+        void PointerEnter(Double x, Double y);
+
+        /// <summary>指针离开窗口</summary>
+        void PointerLeave();
+
+        /// <summary>指针移动</summary>
+        /// <param name="x">逻辑横坐标</param>
+        /// <param name="y">逻辑纵坐标</param>
+        void PointerMove(Double x, Double y);
+
+        /// <summary>指针按键</summary>
+        /// <param name="button">原生按钮编号</param>
+        /// <param name="pressed">是否按下</param>
+        void PointerButton(Int32 button, Boolean pressed);
+
+        /// <summary>滚轮滚动</summary>
+        /// <param name="axis">轴编号，0 纵向、1 横向</param>
+        /// <param name="value">滚动量，正值向下</param>
+        void PointerAxis(Int32 axis, Double value);
+
+        /// <summary>键盘按键</summary>
+        /// <param name="key">Linux evdev 键码</param>
+        /// <param name="pressed">是否按下</param>
+        void KeyboardKey(Int32 key, Boolean pressed);
+
+        /// <summary>修饰键状态变化</summary>
+        /// <param name="modifiers">wl_keyboard 修饰键掩码</param>
+        void KeyboardModifiers(Int32 modifiers);
     }
 
     /// <summary>合成器下发 xdg_surface 配置时的 serial，用于 ack</summary>
@@ -691,6 +839,26 @@ public static unsafe class WaylandNative
                     _surfaceSlots = slots;
                 }
                 return _surfaceSlots;
+
+            case ListenerKind.SeatCapabilities:
+                if (_seatSlots == IntPtr.Zero)
+                {
+                    var slots = AllocSlots(2);
+                    WriteSlot(slots, 0, _seatCapabilities);
+                    WriteSlot(slots, 1, _seatName);
+                    _seatSlots = slots;
+                }
+                return _seatSlots;
+
+            case ListenerKind.Pointer:
+                if (_pointerSlots == IntPtr.Zero) _pointerSlots = BuildPointerSlots();
+
+                return _pointerSlots;
+
+            case ListenerKind.Keyboard:
+                if (_keyboardSlots == IntPtr.Zero) _keyboardSlots = BuildKeyboardSlots();
+
+                return _keyboardSlots;
 
             default:
                 if (_toplevelSlots == IntPtr.Zero)
@@ -758,10 +926,190 @@ public static unsafe class WaylandNative
     }
 
     /// <summary>全局接口变化通知：本实现不依赖运行期新增接口，仅保持监听器注册以维持协议状态一致</summary>
-    /// <summary>全局接口变化通知：本实现不依赖运行期新增接口，仅保持监听器注册以维持协议状态一致</summary>
     private static void OnRegistryGlobal(IntPtr data, IntPtr registry, UInt32 name, IntPtr @interface, UInt32 version)
     {
     }
+
+    #region 输入设备回调
+
+    private static IntPtr _seatSlots;
+    private static IntPtr _pointerSlots;
+    private static IntPtr _keyboardSlots;
+
+    private static readonly SeatCapabilitiesDelegate _seatCapabilities = OnSeatCapabilities;
+    private static readonly SeatNameDelegate _seatName = OnSeatName;
+    private static readonly PointerEnterDelegate _pointerEnter = OnPointerEnter;
+    private static readonly PointerLeaveDelegate _pointerLeave = OnPointerLeave;
+    private static readonly PointerMotionDelegate _pointerMotion = OnPointerMotion;
+    private static readonly PointerButtonDelegate _pointerButton = OnPointerButton;
+    private static readonly PointerAxisDelegate _pointerAxis = OnPointerAxis;
+    private static readonly KeyboardKeyDelegate _keyboardKey = OnKeyboardKey;
+    private static readonly KeyboardModifiersDelegate _keyboardModifiers = OnKeyboardModifiers;
+    private static readonly KeyboardEnterDelegate _keyboardEnter = OnKeyboardEnter;
+    private static readonly KeyboardLeaveDelegate _keyboardLeave = OnKeyboardLeave;
+    private static readonly KeyboardKeymapDelegate _keyboardKeymap = OnKeyboardKeymap;
+    private static readonly KeyboardRepeatDelegate _keyboardRepeat = OnKeyboardRepeat;
+
+    /// <summary>最近一次指针位置，进入与移动事件都更新它</summary>
+    internal static Double PointerX;
+
+    /// <summary>最近一次指针位置的纵坐标</summary>
+    internal static Double PointerY;
+
+    /// <summary>当前修饰键掩码，供按键事件判断 Shift/Ctrl</summary>
+    internal static Int32 Modifiers;
+
+    /// <summary>键盘按下但尚未产生字符的键，供文本输入使用</summary>
+    internal static readonly HashSet<Int32> PendingKeys = [];
+
+    /// <summary>输入回调目标，由窗口在建窗后设置</summary>
+    public static IWaylandInputSink? Input { get; set; }
+
+    private static IntPtr BuildPointerSlots()
+    {
+        // wl_pointer 版本 5 的事件：enter/leave/motion/button/axis/frame/axis_source/axis_stop/axis_discrete
+        var slots = AllocSlots(11);
+        WriteSlot(slots, 0, _pointerEnter);
+        WriteSlot(slots, 1, _pointerLeave);
+        WriteSlot(slots, 2, _pointerMotion);
+        WriteSlot(slots, 3, _pointerButton);
+        WriteSlot(slots, 4, _pointerAxis);
+        return slots;
+    }
+
+    private static IntPtr BuildKeyboardSlots()
+    {
+        // wl_keyboard 版本 5 的事件：keymap/enter/leave/key/modifiers/repeat_info
+        var slots = AllocSlots(6);
+        WriteSlot(slots, 0, _keyboardKeymap);
+        WriteSlot(slots, 1, _keyboardEnter);
+        WriteSlot(slots, 2, _keyboardLeave);
+        WriteSlot(slots, 3, _keyboardKey);
+        WriteSlot(slots, 4, _keyboardModifiers);
+        WriteSlot(slots, 5, _keyboardRepeat);
+        return slots;
+    }
+
+    private static void OnSeatCapabilities(IntPtr data, IntPtr seat, UInt32 capabilities)
+    {
+    }
+
+    private static void OnSeatName(IntPtr data, IntPtr seat, IntPtr name)
+    {
+    }
+
+    private static void OnPointerEnter(IntPtr data, IntPtr pointer, UInt32 serial, IntPtr surface, Int32 x, Int32 y)
+    {
+        // wl_fixed 是 8.8 定点数，除以 256 得到逻辑像素
+        PointerX = x / 256.0;
+        PointerY = y / 256.0;
+        Input?.PointerEnter(PointerX, PointerY);
+    }
+
+    private static void OnPointerLeave(IntPtr data, IntPtr pointer, UInt32 serial, IntPtr surface)
+    {
+        Input?.PointerLeave();
+    }
+
+    private static void OnPointerMotion(IntPtr data, IntPtr pointer, UInt32 time, Int32 x, Int32 y)
+    {
+        PointerX = x / 256.0;
+        PointerY = y / 256.0;
+        Input?.PointerMove(PointerX, PointerY);
+    }
+
+    private static void OnPointerButton(IntPtr data, IntPtr pointer, UInt32 serial, UInt32 time, UInt32 button, UInt32 state)
+    {
+        // Linux 输入事件用 BTN_LEFT(0x110) 等编号；state=1 按下，0 抬起
+        Input?.PointerButton((Int32)button, state == 1);
+    }
+
+    private static void OnPointerAxis(IntPtr data, IntPtr pointer, UInt32 time, UInt32 axis, Int32 value)
+    {
+        // 滚轮值是 wl_fixed；协议约定正值向上，界面约定正值向下
+        Input?.PointerAxis((Int32)axis, -value / 256.0 / 10.0);
+    }
+
+    private static void OnKeyboardKeymap(IntPtr data, IntPtr keyboard, UInt32 format, Int32 fd, UInt32 size)
+    {
+        // 键位映射按 fd 传递，输入法不属于本轮范围；用完立即关闭
+        try
+        {
+            CloseFd(fd);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void OnKeyboardEnter(IntPtr data, IntPtr keyboard, UInt32 serial, IntPtr surface, IntPtr keys)
+    {
+    }
+
+    private static void OnKeyboardLeave(IntPtr data, IntPtr keyboard, UInt32 serial, IntPtr surface)
+    {
+        PendingKeys.Clear();
+    }
+
+    private static void OnKeyboardKey(IntPtr data, IntPtr keyboard, UInt32 serial, UInt32 time, UInt32 key, UInt32 state)
+    {
+        var pressed = state == 1;
+        if (pressed) PendingKeys.Add((Int32)key);
+        else PendingKeys.Remove((Int32)key);
+
+        Input?.KeyboardKey((Int32)key, pressed);
+    }
+
+    private static void OnKeyboardModifiers(IntPtr data, IntPtr keyboard, UInt32 serial, UInt32 depressed, UInt32 latched, UInt32 locked, UInt32 group)
+    {
+        Modifiers = (Int32)depressed;
+        Input?.KeyboardModifiers((Int32)depressed);
+    }
+
+    private static void OnKeyboardRepeat(IntPtr data, IntPtr keyboard, Int32 rate, Int32 delay)
+    {
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SeatCapabilitiesDelegate(IntPtr data, IntPtr seat, UInt32 capabilities);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SeatNameDelegate(IntPtr data, IntPtr seat, IntPtr name);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerEnterDelegate(IntPtr data, IntPtr pointer, UInt32 serial, IntPtr surface, Int32 x, Int32 y);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerLeaveDelegate(IntPtr data, IntPtr pointer, UInt32 serial, IntPtr surface);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerMotionDelegate(IntPtr data, IntPtr pointer, UInt32 time, Int32 x, Int32 y);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerButtonDelegate(IntPtr data, IntPtr pointer, UInt32 serial, UInt32 time, UInt32 button, UInt32 state);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerAxisDelegate(IntPtr data, IntPtr pointer, UInt32 time, UInt32 axis, Int32 value);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardKeymapDelegate(IntPtr data, IntPtr keyboard, UInt32 format, Int32 fd, UInt32 size);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardEnterDelegate(IntPtr data, IntPtr keyboard, UInt32 serial, IntPtr surface, IntPtr keys);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardLeaveDelegate(IntPtr data, IntPtr keyboard, UInt32 serial, IntPtr surface);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardKeyDelegate(IntPtr data, IntPtr keyboard, UInt32 serial, UInt32 time, UInt32 key, UInt32 state);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardModifiersDelegate(IntPtr data, IntPtr keyboard, UInt32 serial, UInt32 depressed, UInt32 latched, UInt32 locked, UInt32 group);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardRepeatDelegate(IntPtr data, IntPtr keyboard, Int32 rate, Int32 delay);
+
+    #endregion
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void RegistryGlobalDelegate(IntPtr data, IntPtr registry, UInt32 name, IntPtr @interface, UInt32 version);
@@ -880,6 +1228,9 @@ public static unsafe class WaylandNative
     /// <summary>记录最近一次连接，供注册表枚举同步使用</summary>
     internal static IntPtr _lastDisplay;
 
+    /// <summary>绑定回调，仅用于诊断（生产代码不设置）</summary>
+    public static Action<String, IntPtr>? BindHook;
+
     #region wl_proxy_marshal_array_flags 封装
 
     // 参数按 wl_argument 联合体布局打包：每参数占 8 字节槽位
@@ -921,6 +1272,8 @@ public static unsafe class WaylandNative
 
         try
         {
+            // 非数组版的 wl_proxy_marshal_flags 紧跟一个隐式可变参数 new_id，参数尾指针为 null 时直接段错误；
+            // 统一走数组版，库按方法签名的参数个数逐个消费槽位
             return MarshalArrayFlags(proxy, opcode, @interface, version, flags, args);
         }
         catch
@@ -950,6 +1303,7 @@ public static unsafe class WaylandNative
     /// <param name="args">参数数组</param>
     /// <param name="index">槽位下标</param>
     /// <param name="value">参数值</param>
+    // wl_argument 是 8 字节联合体；new_id 槽在 32 位与 64 位下都按指针宽度解释，必须写满整个槽位
     internal static void Set(IntPtr args, Int32 index, Int64 value) => ((Int64*)args)[index] = value;
 
     #endregion

@@ -36,11 +36,10 @@ public static class UiInputRouter
         }
 
         // 悬停与按下态在路由层统一维护，控件只需读取状态，无需各自挂指针事件
-        if (e.Type is UiInputEventType.PointerMove or UiInputEventType.PointerEnter or UiInputEventType.PointerDown or UiInputEventType.PointerUp)
-            UpdateOver(root, hit.Value.Element);
-        if (e.Type == UiInputEventType.PointerDown) SetPressed(hit.Value.Element, true);
-
         var target = hit.Value.Element;
+        if (e.Type is UiInputEventType.PointerMove or UiInputEventType.PointerEnter or UiInputEventType.PointerDown or UiInputEventType.PointerUp)
+            UpdateOver(root, target);
+        if (e.Type == UiInputEventType.PointerDown) SetPressed(target, true);
 
         // 把命中结果里的局部坐标带进事件，控件无需再换算窗口坐标
         e.LocalX = hit.Value.X;
@@ -87,14 +86,17 @@ public static class UiInputRouter
         _overElements.TryGetValue(root, out var previous);
         if (!ReferenceEquals(previous, element))
         {
-            if (previous is InteractiveControl previousControl) previousControl.SetPointerOver(false);
-            else if (previous is ListBoxItem previousItem) previousItem.IsPointerOver = false;
-
-            if (element is InteractiveControl control) control.SetPointerOver(true);
-            else if (element is ListBoxItem item) item.IsPointerOver = true;
+            SetOver(previous, false);
+            SetOver(element, true);
         }
 
         _overElements.AddOrUpdate(root, element);
+    }
+
+    private static void SetOver(UiElement? element, Boolean over)
+    {
+        if (element is InteractiveControl control) control.SetPointerOver(over);
+        else if (element is ListBoxItem item) item.IsPointerOver = over;
     }
 
     private static void SetPressed(UiElement element, Boolean pressed)

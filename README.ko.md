@@ -217,7 +217,7 @@ NewLife는 독립적으로 버전이 매겨진 오픈 소스 프로젝트들의 
 dotnet build NewLife.UI.slnx -c Release
 dotnet test XUnitTest/XUnitTest.csproj -c Release
 dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0
-dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- Bin
+dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- --once --png Bin/ui-demo.png
 pwsh -File Tools/Scripts/check-readmes.ps1
 ```
 

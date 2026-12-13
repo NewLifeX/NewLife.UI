@@ -40,6 +40,15 @@ public static class WindowMessages
 
     /// <summary>字符输入</summary>
     public const Int32 WM_CHAR = 0x0102;
+
+    /// <summary>鼠标右键按下</summary>
+    public const Int32 WM_RBUTTONDOWN = 0x0204;
+
+    /// <summary>鼠标右键抬起</summary>
+    public const Int32 WM_RBUTTONUP = 0x0205;
+
+    /// <summary>背景擦除</summary>
+    public const Int32 WM_ERASEBKGND = 0x0014;
 }
 
 /// <summary>窗口样式与消息处理委托</summary>
@@ -159,6 +168,27 @@ public static class NativeMethods
     /// <returns>成功为真</returns>
     [DllImport("user32.dll")]
     public static extern Boolean InvalidateRect(IntPtr hWnd, IntPtr lpRect, Boolean bErase);
+
+    /// <summary>使窗口的矩形区域无效并触发重绘</summary>
+    /// <param name="hWnd">窗口句柄</param>
+    /// <param name="lpRect">区域（逻辑客户区坐标）</param>
+    /// <param name="bErase">是否擦除背景</param>
+    /// <returns>成功为真</returns>
+    [DllImport("user32.dll")]
+    public static extern Boolean InvalidateRect(IntPtr hWnd, ref RECT lpRect, Boolean bErase);
+
+    /// <summary>把屏幕坐标换算成客户区坐标</summary>
+    /// <param name="hWnd">窗口句柄</param>
+    /// <param name="lpPoint">输入屏幕坐标，输出客户区坐标</param>
+    /// <returns>成功为真</returns>
+    [DllImport("user32.dll")]
+    public static extern Boolean ScreenToClient(IntPtr hWnd, ref POINT lpPoint);
+
+    /// <summary>取指定虚拟键的当前状态</summary>
+    /// <param name="nVirtKey">虚拟键码</param>
+    /// <returns>高位为按下标志</returns>
+    [DllImport("user32.dll")]
+    public static extern Int16 GetKeyState(Int32 nVirtKey);
 
     /// <summary>更新窗口区域</summary>
     /// <param name="hWnd">窗口句柄</param>

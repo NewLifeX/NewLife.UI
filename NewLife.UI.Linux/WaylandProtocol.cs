@@ -18,6 +18,11 @@ internal static unsafe class WaylandProtocol
     private static IntPtr _shell;
     private static IntPtr _xdgSurface;
     private static IntPtr _xdgToplevel;
+    private static IntPtr _seat;
+    private static IntPtr _pointer;
+    private static IntPtr _keyboard;
+    private static IntPtr _xdgPositioner;
+    private static IntPtr _unknown;
 
     /// <summary>wl_display 描述符</summary>
     internal static IntPtr Display => _display == IntPtr.Zero ? _display = BuildDisplay() : _display;
@@ -52,6 +57,21 @@ internal static unsafe class WaylandProtocol
     /// <summary>xdg_toplevel 描述符</summary>
     internal static IntPtr XdgToplevel => _xdgToplevel == IntPtr.Zero ? _xdgToplevel = BuildXdgToplevel() : _xdgToplevel;
 
+    /// <summary>wl_seat 描述符</summary>
+    internal static IntPtr Seat => _seat == IntPtr.Zero ? _seat = BuildSeat() : _seat;
+
+    /// <summary>wl_pointer 描述符</summary>
+    internal static IntPtr Pointer => _pointer == IntPtr.Zero ? _pointer = BuildPointer() : _pointer;
+
+    /// <summary>wl_keyboard 描述符</summary>
+    internal static IntPtr Keyboard => _keyboard == IntPtr.Zero ? _keyboard = BuildKeyboard() : _keyboard;
+
+    /// <summary>xdg_positioner 描述符，用于带锚点的弹出层</summary>
+    internal static IntPtr XdgPositioner => _xdgPositioner == IntPtr.Zero ? _xdgPositioner = BuildXdgPositioner() : _xdgPositioner;
+
+    /// <summary>未命名占位描述符：库只把它当不透明指针，出现在 types 槽即可</summary>
+    internal static IntPtr Unknown => _unknown == IntPtr.Zero ? _unknown = Build("", 1, [], []) : _unknown;
+
     /// <summary>按名字取描述符</summary>
     /// <param name="name">接口名</param>
     /// <returns>描述符指针，未知接口为 0</returns>
@@ -68,6 +88,10 @@ internal static unsafe class WaylandProtocol
         "xdg_wm_base" => Shell,
         "xdg_surface" => XdgSurface,
         "xdg_toplevel" => XdgToplevel,
+        "wl_seat" => Seat,
+        "wl_pointer" => Pointer,
+        "wl_keyboard" => Keyboard,
+        "xdg_positioner" => XdgPositioner,
         _ => IntPtr.Zero,
     };
 
@@ -193,6 +217,63 @@ internal static unsafe class WaylandProtocol
         new("configure", "iia", []),
         new("close", "", []),
     ]);
+
+    private static IntPtr BuildSeat() => Build("wl_seat", 7,
+    [
+        new("get_pointer", "n", [], () => Pointer),
+        new("get_keyboard", "n", [], () => Keyboard),
+        new("get_touch", "n", []),
+        new("release", "", []),
+    ],
+    [
+        new("capabilities", "u", []),
+        new("name", "s", []),
+    ]);
+
+    private static IntPtr BuildPointer() => Build("wl_pointer", 7,
+    [
+        new("set_cursor", "u?oii", []),
+        new("release", "", []),
+    ],
+    [
+        new("enter", "uoff", []),
+        new("leave", "uo", []),
+        new("motion", "uff", []),
+        new("button", "uuuu", []),
+        new("axis", "uuf", []),
+        new("frame", "", []),
+        new("axis_source", "u", []),
+        new("axis_stop", "uu", []),
+        new("axis_discrete", "uui", []),
+        new("axis_value120", "6ui", []),
+        new("axis_relative_direction", "8uu", []),
+    ]);
+
+    private static IntPtr BuildKeyboard() => Build("wl_keyboard", 7,
+    [
+        new("release", "", []),
+    ],
+    [
+        new("keymap", "uhu", []),
+        new("enter", "uoa", []),
+        new("leave", "uo", []),
+        new("key", "uuuu", []),
+        new("modifiers", "uuuuu", []),
+        new("repeat_info", "ii", []),
+    ]);
+
+    /// <summary>xdg_positioner 只保留创建对象所需的最小方法表，后续用于弹出层定位</summary>
+    private static IntPtr BuildXdgPositioner() => Build("xdg_positioner", 1,
+    [
+        new("destroy", "", []),
+        new("set_size", "ii", []),
+        new("set_anchor_rect", "iiii", []),
+        new("set_anchor", "u", []),
+        new("set_gravity", "u", []),
+        new("set_constraint_adjustment", "u", []),
+        new("set_offset", "ii", []),
+    ],
+    []);
     #endregion
 
     #region 描述符构建

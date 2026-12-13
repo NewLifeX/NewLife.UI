@@ -18,6 +18,9 @@ public sealed class WaylandWindow : IDisposable
     private IntPtr _buffer;
     private IntPtr _pool;
     private IntPtr _poolData;
+    private IntPtr _seat;
+    private IntPtr _pointer;
+    private IntPtr _keyboard;
     private Int32 _poolSize;
     private Int32 _configured;
     private Boolean _closed;
@@ -40,6 +43,40 @@ public sealed class WaylandWindow : IDisposable
 
     /// <summary>合成器是否要求关闭窗口</summary>
     public Boolean IsClosed => _closed;
+
+    /// <summary>客户区尺寸变化事件，参数为新尺寸（逻辑像素）</summary>
+    public event EventHandler<UiSize>? ClientSizeChanged;
+
+    /// <summary>鼠标事件，参数为（逻辑坐标，事件类型）</summary>
+    public event EventHandler<(Double X, Double Y, Int32 Message)>? Pointer;
+
+    /// <summary>滚轮事件，参数为（逻辑坐标，滚动增量）；正数向下</summary>
+    public event EventHandler<(Double X, Double Y, Double Delta)>? Wheel;
+
+    /// <summary>键盘事件，参数为（消息号，键码，Shift，Ctrl）</summary>
+    public event EventHandler<(Int32 Message, Int32 KeyCode, Boolean Shift, Boolean Control)>? Keyboard;
+
+    /// <summary>平台窗口消息常量，与 Windows 后端保持同一编号，便于示例共用同一套转发代码</summary>
+    public static class Messages
+    {
+        /// <summary>鼠标左键按下</summary>
+        public const Int32 MouseDown = 0x0201;
+
+        /// <summary>鼠标左键抬起</summary>
+        public const Int32 MouseUp = 0x0202;
+
+        /// <summary>鼠标移动</summary>
+        public const Int32 MouseMove = 0x0200;
+
+        /// <summary>按键按下</summary>
+        public const Int32 KeyDown = 0x0100;
+
+        /// <summary>字符输入</summary>
+        public const Int32 Char = 0x0102;
+
+        /// <summary>键盘按键（ASCII 可打印字符）</summary>
+        public const Int32 KeyUp = 0x0101;
+    }
 
     /// <summary>实例化 Wayland 窗口</summary>
     /// <param name="title">窗口标题</param>
@@ -81,7 +118,7 @@ public sealed class WaylandWindow : IDisposable
         if (_registry == IntPtr.Zero) return false;
 
         // 注册表枚举必须与 GetRegistry 同一个连接，才能收到 global 事件
-        var globals = WaylandRegistry.Bind(_registry, _display, ["wl_compositor", "wl_shm", "xdg_wm_base"]);
+        var globals = WaylandRegistry.Bind(_registry, _display, ["wl_compositor", "wl_shm", "xdg_wm_base", "wl_seat"]);
         if (!globals.TryGetValue("wl_compositor", out var compositorGlobal)) return false;
         if (!globals.TryGetValue("wl_shm", out var shmGlobal)) return false;
         if (!globals.TryGetValue("xdg_wm_base", out var wmBaseGlobal)) return false;
@@ -123,6 +160,27 @@ public sealed class WaylandWindow : IDisposable
         if (_configured == 0) return false;
 
         AllocateBuffer((Int32)ClientSize.Width, (Int32)ClientSize.Height);
+
+        // 鼠标与键盘：有 seat 就绑定输入设备，没有也不影响建窗
+        WaylandNative.Input = new InputSink(this);
+        if (globals.TryGetValue("wl_seat", out var seatGlobal))
+        {
+            _seat = WaylandNative.BindSeat(_registry, seatGlobal.Name, seatGlobal.Version);
+            if (_seat != IntPtr.Zero)
+            {
+                _pointer = WaylandNative.GetPointer(_seat);
+                _keyboard = WaylandNative.GetKeyboard(_seat);
+                WaylandNative.Flush(_display);
+                WaylandNative.Roundtrip(_display);
+
+                // seat 能力在 roundtrip 中已到达；指针与键盘在能力事件后才会创建，
+                // 这里再取一次，拿不到说明该会话没有对应设备
+                if (_pointer == IntPtr.Zero) _pointer = WaylandNative.GetPointer(_seat);
+                if (_keyboard == IntPtr.Zero) _keyboard = WaylandNative.GetKeyboard(_seat);
+                WaylandNative.Flush(_display);
+            }
+        }
+
         return IsReady;
     }
 
@@ -135,26 +193,102 @@ public sealed class WaylandWindow : IDisposable
 
         if (frame.Width != (Int32)ClientSize.Width || frame.Height != (Int32)ClientSize.Height)
         {
-            ClientSize = new UiSize(frame.Width, frame.Height);
-            AllocateBuffer(frame.Width, frame.Height);
+            // 窗口尺寸由合成器决定，帧必须按当前逻辑尺寸缩放，不能反过来改窗口尺寸
+            AllocateBuffer((Int32)ClientSize.Width, (Int32)ClientSize.Height);
         }
 
         if (_buffer == IntPtr.Zero || _poolData == IntPtr.Zero) return false;
 
+        // 缓冲按窗口逻辑尺寸分配，帧可能是缩放后的物理像素；只搬能放下的部分，
+        // 按窗口尺寸（而不是帧尺寸）声明脏区，避免越界丢像素
+        var width = Math.Min(frame.Width, (Int32)ClientSize.Width);
+        var height = Math.Min(frame.Height, (Int32)ClientSize.Height);
         var source = frame.ToArray();
-        var target = new Span<Byte>((void*)_poolData, System.Math.Min(_poolSize, frame.Width * frame.Height * 4));
-        var bytes = System.Math.Min(source.Length, target.Length);
-        source.AsSpan(0, bytes).CopyTo(target);
+        var target = new Span<Byte>((void*)_poolData, _poolSize);
+        for (var y = 0; y < height; y++)
+        {
+            var offset = y * frame.Stride;
+            var count = Math.Min(width * 4, source.Length - offset);
+            if (count <= 0) break;
 
-        WaylandNative.DamageBuffer(_surface, 0, 0, frame.Width, frame.Height);
+            source.AsSpan(offset, count).CopyTo(target.Slice(y * (Int32)ClientSize.Width * 4, count));
+        }
+
+        WaylandNative.DamageBuffer(_surface, 0, 0, width, height);
         WaylandNative.AttachBuffer(_surface, _buffer, 0, 0);
         WaylandNative.CommitSurface(_surface);
         return true;
     }
 
-    /// <summary>派发待处理事件，用于让点击/关闭等交互得到响应</summary>
-    /// <returns>派发到的消息数</returns>
+    /// <summary>派发已就绪事件，不阻塞；返回派发到的事件数</summary>
+    /// <returns>事件数</returns>
     public Int32 Dispatch() => _display == IntPtr.Zero ? 0 : WaylandNative.DispatchPending(_display);
+
+    /// <summary>运行事件循环：读取输入并转发为指针、滚轮与键盘事件，直到窗口关闭</summary>
+    public void Run()
+    {
+        if (_display == IntPtr.Zero) return;
+
+        WaylandNative.Flush(_display);
+        while (!_closed && _display != IntPtr.Zero)
+        {
+            // 先用 16ms 超时等可读，再读取并派发；没有事件时继续下一轮，保证窗口不卡死
+            Thread.Sleep(16);
+            var events = WaylandNative.ReadEvents(_display);
+            if (events > 0) Drain();
+        }
+    }
+
+    /// <summary>处理已经到达的事件并刷新界面</summary>
+    private void Drain() => WaylandNative.DispatchPending(_display);
+
+    /// <summary>输入设备事件入口，由 <see cref="WaylandNative.Input"/> 调回</summary>
+    private sealed class InputSink : WaylandNative.IWaylandInputSink
+    {
+        private readonly WaylandWindow _window;
+
+        public InputSink(WaylandWindow window) => _window = window;
+
+        public void PointerEnter(Double x, Double y) => _window.Pointer?.Invoke(_window, (x, y, Messages.MouseMove));
+
+        public void PointerLeave() { }
+
+        public void PointerMove(Double x, Double y) => _window.Pointer?.Invoke(_window, (x, y, Messages.MouseMove));
+
+        public void PointerButton(Int32 button, Boolean pressed)
+        {
+            // 按下与抬起成对派发，界面按左键抬起判定点击
+            if (button != EvdevLeft) return;
+
+            var message = pressed ? Messages.MouseDown : Messages.MouseUp;
+            _window.Pointer?.Invoke(_window, (WaylandNative.PointerX, WaylandNative.PointerY, message));
+        }
+
+        public void PointerAxis(Int32 axis, Double value)
+        {
+            if (axis != 0) return;
+
+            _window.Wheel?.Invoke(_window, (WaylandNative.PointerX, WaylandNative.PointerY, value));
+        }
+
+        public void KeyboardKey(Int32 key, Boolean pressed)
+        {
+            // 键码是 evdev 编号，先换成可打印字符；修饰键单独以按键事件送出
+            var shift = (WaylandNative.Modifiers & ShiftMask) != 0;
+            var control = (WaylandNative.Modifiers & ControlMask) != 0;
+            if (pressed) _window.Keyboard?.Invoke(_window, (Messages.KeyDown, key, shift, control));
+            else
+            {
+                _window.Keyboard?.Invoke(_window, (Messages.KeyUp, key, shift, control));
+            }
+        }
+
+        public void KeyboardModifiers(Int32 modifiers) { }
+    }
+
+    private const Int32 EvdevLeft = 0x110;
+    private const Int32 ShiftMask = 1;
+    private const Int32 ControlMask = 4;
 
     private void WaitConfigure(Int32 milliseconds)
     {

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 统一样例界面：被 UiDemo 与各平台 Demo 共享链接，不单独打包 -->
+    <TargetFrameworks>net10.0;net10.0-windows</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputPath>..\..\Bin\UiDemo.Shared</OutputPath>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\NewLife.UI\NewLife.UI.csproj" />
+  </ItemGroup>
+
+</Project>
+

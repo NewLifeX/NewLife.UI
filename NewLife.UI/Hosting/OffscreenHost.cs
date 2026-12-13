@@ -7,6 +7,8 @@ namespace NewLife.UI.Hosting;
 /// 平台后端（窗口、截图、自动化测试）复用同一实现，保证"界面树 → 像素"只有一条路径</summary>
 public sealed class OffscreenHost : IUiContext, IUiFocusScope
 {
+    private Boolean _inUpdate;
+
     #region 属性
     /// <summary>根元素</summary>
     public UiElement Root { get; }
@@ -77,8 +79,16 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         if (theme == null) throw new ArgumentNullException(nameof(theme));
 
         var painted = LayoutRequested || RenderRequested;
-        RunLayout();
-        Render(frame, theme);
+        _inUpdate = true;
+        try
+        {
+            RunLayout();
+            Render(frame, theme);
+        }
+        finally
+        {
+            _inUpdate = false;
+        }
         return painted;
     }
 
@@ -91,7 +101,17 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         if (theme == null) throw new ArgumentNullException(nameof(theme));
 
         var compositor = new UiCompositor(frame, theme, (Single)Scaling);
-        compositor.Draw(Root, DirtyRegion);
+        var dirty = DirtyRegion;
+        _inUpdate = true;
+        try
+        {
+            compositor.Draw(Root, dirty);
+        }
+        finally
+        {
+            _inUpdate = false;
+        }
+        LastDirtyRegion = dirty;
         RenderRequested = false;
         DirtyRegion = UiRect.Empty;
     }
@@ -112,6 +132,9 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         DirtyRegion = DirtyRegion.Union(region);
     }
 
+    /// <summary>结束一次绘制后取得的实际重绘区域（窗口逻辑像素），供平台窗口按区域刷新</summary>
+    public UiRect LastDirtyRegion { get; private set; } = UiRect.Empty;
+
     /// <summary>元素失效通知。布局类失效会让脏区扩为整窗，纯绘制失效按元素当前矩形累积</summary>
     /// <param name="element">失效元素</param>
     /// <param name="flags">失效类型</param>
@@ -124,11 +147,22 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
         }
         if ((flags & UiInvalidation.Render) != 0) RenderRequested = true;
 
-        if (LayoutRequested || !RenderRequested || element == null) return;
+        if (!LayoutRequested && !RenderRequested) return;
 
-        // 只有绘制失效时按元素窗口矩形累积脏区；布局失效后整窗重绘，无需再算
+        // 布局失效后整窗重绘，无需再算区域
+        if (LayoutRequested) return;
+
+        // 只有绘制失效时按元素窗口矩形累积脏区；绘制过程中新产生的失效直接扩为整窗，
+        // 避免子元素先行清空标记导致父级失效被丢弃（控件先改状态再重绘子元素的常见写法）
+        if (_inUpdate || element == null)
+        {
+            DirtyRegion = UiRect.Empty;
+            return;
+        }
+
         var rect = element.GetBoundsInWindow();
         if (!rect.IsEmpty) DirtyRegion = DirtyRegion.Union(rect);
+        else DirtyRegion = UiRect.Empty;
     }
 
     /// <summary>显式实现焦点请求，避免与 <see cref="IUiFocusScope.FocusElement"/> 的返回值冲突</summary>
@@ -197,3 +231,4 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
     }
     #endregion
 }
+

@@ -58,21 +58,34 @@ public sealed unsafe class Direct2DPresenter : IDisposable
         if (frame == null) throw new ArgumentNullException(nameof(frame));
         if (frame.Format != PixelFormat.Bgra32) throw new NotSupportedException($"Direct2D presentation requires BGRA32, got {frame.Format}");
         if (!IsReady) throw new ObjectDisposedException(nameof(Direct2DPresenter));
+        if (_copyFromMemory == null) throw new ObjectDisposedException(nameof(Direct2DPresenter));
 
-        EnsureResources(frame.Width, frame.Height);
-        if (_bitmap == IntPtr.Zero) return;
+        // 首次调用时补建渲染目标与位图；之后只在帧尺寸变化时重建，
+        // 不再在每帧比较位图尺寸（首次时字段为 0，容易误走空指针路径）
+        if (_bitmap == IntPtr.Zero)
+        {
+            if (!EnsureResources(frame.Width, frame.Height)) return;
+        }
+        else if (frame.Width != _bitmapWidth || frame.Height != _bitmapHeight)
+        {
+            if (!EnsureResources(frame.Width, frame.Height)) return;
+        }
 
         var pitch = (UInt32)(frame.Width * 4);
         var rect = new D2DInterop.D2D1_RECT_U { Left = 0, Top = 0, Right = (UInt32)frame.Width, Bottom = (UInt32)frame.Height };
         fixed (Byte* source = frame.Data.Span)
         {
-            if (_copyFromMemory!(_bitmap, ref rect, (IntPtr)source, pitch) < 0) return;
+            if (_copyFromMemory(_bitmap, ref rect, (IntPtr)source, pitch) < 0) return;
         }
 
         if (_beginDraw!(_renderTarget) < 0) return;
 
-        // 界面帧按不透明输出，使用“忽略 Alpha”合成模式，避免未预乘像素发灰
-        var area = new D2DInterop.D2D1_RECT_F { Left = 0, Top = 0, Right = frame.Width, Bottom = frame.Height };
+        // 界面帧按不透明输出，使用“忽略 Alpha”合成模式，避免未预乘像素发灰；
+        // 目标矩形按 DIP 给出，窗口尺寸变化后也要跟着重建，否则贴图落在旧尺寸上显示空白
+        NativeMethods.GetClientRect(_hwnd, out var clientRect);
+        var width = Math.Min(frame.Width, clientRect.Width);
+        var height = Math.Min(frame.Height, clientRect.Height);
+        var area = new D2DInterop.D2D1_RECT_F { Left = 0, Top = 0, Right = width, Bottom = height };
         _drawBitmap!(_renderTarget, _bitmap, ref area, 1f, 1, ref area);
 
         if (_endDraw!(_renderTarget, out _, out _) == D2DInterop.D2DERR_RECREATE_TARGET) Recreate();
@@ -108,6 +121,7 @@ public sealed unsafe class Direct2DPresenter : IDisposable
     {
         if (_createTarget == null) return false;
 
+        // 客户区像素尺寸每次建目标时重新读取；监听 WM_SIZE 之前窗口尺寸可能已经变化，不能缓存初值
         NativeMethods.GetClientRect(_hwnd, out var rect);
         var size = new D2DInterop.D2D1_SIZE_U
         {
@@ -149,20 +163,27 @@ public sealed unsafe class Direct2DPresenter : IDisposable
         _drawBitmap = Marshal.GetDelegateForFunctionPointer<D2DInterop.DrawBitmapDelegate>(vtbl[23]);
     }
 
-    private void EnsureResources(Int32 width, Int32 height)
+    private Boolean EnsureResources(Int32 width, Int32 height)
     {
-        if (_renderTarget == IntPtr.Zero && !CreateTarget()) return;
+        if (_renderTarget == IntPtr.Zero && !CreateTarget()) return false;
+        if (_createBitmapFromMemory == null || _copyFromMemory == null) return false;
 
         if (width != (Int32)_bitmapWidth || height != (Int32)_bitmapHeight)
         {
-            var size = new D2DInterop.D2D1_SIZE_U { Width = (UInt32)width, Height = (UInt32)height };
-            _resize?.Invoke(_renderTarget, ref size);
+            // 位图按帧尺寸重建；渲染目标跟随客户区一起调整，窗口缩小后目标比帧大也不会让贴图落在旧区域
+            NativeMethods.GetClientRect(_hwnd, out var clientRect);
+            var targetSize = new D2DInterop.D2D1_SIZE_U
+            {
+                Width = (UInt32)Math.Max(1, clientRect.Width),
+                Height = (UInt32)Math.Max(1, clientRect.Height),
+            };
+            _resize?.Invoke(_renderTarget, ref targetSize);
             ReleaseBitmap();
             _bitmapWidth = width;
             _bitmapHeight = height;
         }
 
-        if (_bitmap != IntPtr.Zero) return;
+        if (_bitmap != IntPtr.Zero) return true;
 
         var size2 = new D2DInterop.D2D1_SIZE_U { Width = (UInt32)width, Height = (UInt32)height };
         var properties = new D2DInterop.D2D1_BITMAP_PROPERTIES
@@ -172,6 +193,7 @@ public sealed unsafe class Direct2DPresenter : IDisposable
             DpiY = 96,
         };
         _createBitmapFromMemory!(_renderTarget, size2, IntPtr.Zero, 0, ref properties, out _bitmap);
+        return _bitmap != IntPtr.Zero;
     }
 
     private void Recreate()

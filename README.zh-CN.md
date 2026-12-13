@@ -46,6 +46,8 @@ File.WriteAllBytes("ui.png", png);
 
 目标框架为 `net8.0` 与 `net10.0`。平台包按操作系统命名，而不是按窗口协议命名。
 
+`Samples/UiDemo` 是跨平台统一样例：在 Windows 与 Linux 打开真实窗口（macOS 走 Mac Catalyst），各平台渲染出同一棵界面树、同一套外观。加 `--once --png out.png` 则不开窗口，只渲染一帧，供 CI 使用。
+
 ## 包结构
 
 | 包 | 职责 |
@@ -217,7 +219,7 @@ NewLife 是由多个独立版本号的开源项目组成的分层生态，本表
 dotnet build NewLife.UI.slnx -c Release
 dotnet test XUnitTest/XUnitTest.csproj -c Release
 dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0
-dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- Bin
+dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- --once --png Bin/ui-demo.png
 pwsh -File Tools/Scripts/check-readmes.ps1
 ```
 

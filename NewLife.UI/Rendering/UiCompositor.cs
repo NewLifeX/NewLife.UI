@@ -105,6 +105,12 @@ public sealed class UiCompositor
             if (control.ShadowColor != null) DrawShadow(control, x, y);
             if (control.Background != null || control.BorderBrush != null) DrawDecoration(control, x, y);
         }
+        else
+        {
+            // 根元素不是控件时也必须铺满整窗：后台像素初值为 0（全黑），
+            // 空白处会直接露出黑底，看起来就像界面画错了
+            DrawSurface(x, y, element.Bounds.Width, element.Bounds.Height, _theme.Background);
+        }
 
         // 列表默认铺白底；显式设置背景或边框时交给通用装饰层
         if (element is ListBox lb && lb.Background == null && lb.BorderBrush == null)

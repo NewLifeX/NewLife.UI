@@ -219,7 +219,7 @@ Issues and pull requests are welcome. Please run the same checks as CI before su
 dotnet build NewLife.UI.slnx -c Release
 dotnet test XUnitTest/XUnitTest.csproj -c Release
 dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0
-dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- Bin
+dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release -f net10.0 -- --once --png Bin/ui-demo.png
 pwsh -File Tools/Scripts/check-readmes.ps1
 ```
 

@@ -1,0 +1,136 @@
+using NewLife.Imaging;
+using NewLife.UI.Input;
+using NewLife.UI.Layout;
+using NewLife.UI.Rendering;
+
+namespace NewLife.UI.Hosting;
+
+/// <summary>交互宿主：把界面树、离屏宿主与窗口事件串成一条循环，供各平台窗口共用。
+/// 窗口只负责建窗、把指针与键盘原始消息转进来、把算好的帧贴出去，布局与重绘全部由这里驱动，
+/// 从而保证 Windows、Linux、macOS 上看到的是同一棵树、同一套外观</summary>
+public sealed class InteractiveUiHost : IDisposable
+{
+    private readonly OffscreenHost _host;
+    private ImageFrame? _frame;
+    private Double _scaling = 1;
+    private Boolean _disposed;
+
+    /// <summary>界面根元素</summary>
+    public UiElement Root => _host.Root;
+
+    /// <summary>当前绘制主题</summary>
+    public UiTheme Theme { get; set; }
+
+    /// <summary>逻辑像素客户区尺寸</summary>
+    public UiSize ClientSize => _host.ClientSize;
+
+    /// <summary>当前设备缩放比例</summary>
+    public Double Scaling => _scaling;
+
+    /// <summary>上回绘制后需要刷新的逻辑区域；空区域表示整窗</summary>
+    public UiRect DirtyRegion { get; private set; } = UiRect.Empty;
+
+    /// <summary>当前持有键盘焦点的元素</summary>
+    public UiElement? FocusedElement => _host.FocusedElement;
+
+    /// <summary>实例化交互宿主，首次使用时再探测字体</summary>
+    /// <param name="root">界面根元素</param>
+    /// <param name="size">客户区尺寸，逻辑像素</param>
+    /// <param name="theme">绘制主题，传 null 时使用浅色主题</param>
+    public InteractiveUiHost(UiElement root, UiSize size, UiTheme? theme = null)
+    {
+        _host = new OffscreenHost(root, size);
+        Theme = theme ?? UiTheme.CreateLight();
+        if (Theme.Fonts == null) Theme.Fonts = UiFontProbe.Detect();
+    }
+
+    /// <summary>设置设备缩放比例；比例变化会按新缩放重新布局</summary>
+    /// <param name="scaling">设备缩放比例，1.0 表示 96 DPI</param>
+    public void SetScaling(Double scaling)
+    {
+        if (!UiScaling.IsValid(scaling)) scaling = 1;
+        if (Math.Abs(_scaling - scaling) < 0.0001) return;
+
+        _scaling = scaling;
+        _host.Scaling = scaling;
+        _frame = null;
+        RequestLayout();
+    }
+
+    /// <summary>修改客户区尺寸并重新布局</summary>
+    /// <param name="size">新的逻辑像素尺寸</param>
+    public void Resize(UiSize size)
+    {
+        if (size.Width <= 0 || size.Height <= 0) return;
+
+        _frame = null;
+        _host.Resize(size);
+    }
+
+    /// <summary>请求重新布局</summary>
+    public void RequestLayout() => _host.RequestLayout();
+
+    /// <summary>执行布局（如有需要）并刷新一帧像素。
+    /// 返回的帧尺寸为逻辑尺寸乘缩放；控件在布局/绘制期间没有发出失效请求时仍会返回帧，
+    /// 调用方按 <see cref="DirtyRegion"/> 决定是整帧贴出还是只刷新局部</summary>
+    /// <returns>当前帧；尺寸非法或没有界面时为 null</returns>
+    public ImageFrame? Update()
+    {
+        if (_host.ClientSize.Width <= 0 || _host.ClientSize.Height <= 0) return null;
+
+        var width = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Width * _scaling));
+        var height = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Height * _scaling));
+        if (_frame == null || _frame.Width != width || _frame.Height != height)
+            _frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);
+
+        _host.Update(_frame, Theme);
+        DirtyRegion = _host.LastDirtyRegion;
+        return _frame;
+    }
+
+    /// <summary>只取当前帧、不做新一次合成；用于窗口请求重绘时直接贴图</summary>
+    /// <returns>最近一次合成的帧，尚未合成时为 null</returns>
+    public ImageFrame? CurrentFrame => _frame;
+
+    /// <summary>派发一个输入事件，并按事件是否引起重绘返回是否刷新</summary>
+    /// <param name="e">输入事件，坐标为逻辑像素</param>
+    /// <returns>命中或聚焦的元素</returns>
+    public UiElement? Dispatch(UiInputEvent e)
+    {
+        if (e == null) return null;
+
+        // 改动控件的可重叠区域（悬停、按下、选中）一律整帧重绘，避免拖影
+        if (e.Type is UiInputEventType.PointerDown or UiInputEventType.PointerUp or UiInputEventType.Wheel)
+            _host.RequestRender(Root, UiRect.Empty);
+
+        if (e.Type is UiInputEventType.KeyDown or UiInputEventType.KeyUp or UiInputEventType.TextInput)
+        {
+            if (e.Type == UiInputEventType.KeyDown && e.KeyCode == 9)
+            {
+                _host.MoveFocus(e.IsShiftDown);
+                return _host.FocusedElement;
+            }
+
+            var focused = _host.FocusedElement;
+            if (focused == null) return null;
+
+            UiInputRouter.RaiseBubble(focused, e);
+            return focused;
+        }
+
+        return UiInputRouter.Dispatch(Root, e);
+    }
+
+    /// <summary>按 Tab 顺序移动焦点</summary>
+    /// <param name="backward">是否反向</param>
+    /// <returns>新的焦点元素</returns>
+    public UiElement? MoveFocus(Boolean backward = false) => _host.MoveFocus(backward);
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _frame = null;
+    }
+}

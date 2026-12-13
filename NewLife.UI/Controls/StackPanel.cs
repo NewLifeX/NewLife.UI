@@ -86,14 +86,18 @@ public class StackPanel : Panel
             var extra = grow > 0 ? spare * Math.Max(0, control.Grow) / grow : 0;
             var length = size + extra;
 
+            // 交叉轴不强制拉伸，保留子元素在 Measure 阶段确定的尺寸；
+            // 否则标签等按内容定高的控件会被撑满整行，行高被内容撑开时文字看起来像被压扁
             if (horizontal)
             {
-                control.Arrange(new Layout.UiRect(rect.X + offset, rect.Y, length, rect.Height));
+                var height = control.DesiredSize.Height > 0 ? control.DesiredSize.Height : rect.Height;
+                control.Arrange(new Layout.UiRect(rect.X + offset, rect.Y + (rect.Height - height) / 2, length, height));
                 offset += length + Spacing;
             }
             else
             {
-                control.Arrange(new Layout.UiRect(rect.X, rect.Y + offset, rect.Width, length));
+                var width = control.DesiredSize.Width > 0 ? control.DesiredSize.Width : rect.Width;
+                control.Arrange(new Layout.UiRect(rect.X, rect.Y + offset, width, length));
                 offset += length + Spacing;
             }
         }

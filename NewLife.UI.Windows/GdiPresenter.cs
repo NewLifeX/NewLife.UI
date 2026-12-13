@@ -13,6 +13,8 @@ public sealed class GdiPresenter : IDisposable
     private BITMAPINFO _bmi;
     private Int32 _bitmapWidth;
     private Int32 _bitmapHeight;
+    private Int32 _bitmapStride;
+    private IntPtr _bits;
 
     /// <summary>目标窗口句柄</summary>
     public IntPtr WindowHandle { get; }
@@ -35,21 +37,32 @@ public sealed class GdiPresenter : IDisposable
         if (frame.Format != PixelFormat.Bgra32 && frame.Format != PixelFormat.Rgba32)
             throw new NotSupportedException($"GDI presentation requires BGRA32 or RGBA32, got {frame.Format}");
 
+        var rect = new RECT();
+        NativeMethods.GetClientRect(WindowHandle, out rect);
+
+        // DIB 自上而下，与 ImageFrame 的行序一致；先按源帧整行拷入共享内存 DIB，
+        // 再裁剪到客户区，窗口比帧小也不会因逐行错位而花屏
         EnsureBitmap(frame.Width, frame.Height);
         if (_hBitmap == IntPtr.Zero) return;
 
-        // DIB 自上而下，与 ImageFrame 的行序一致；RGBA 来源按字节换序成 BGRA
         var stride = frame.Stride;
         var rowBytes = frame.Width * 4;
         var swap = frame.Format == PixelFormat.Rgba32;
+
+        // 源行够长、且源与目标跨距一致时整行直拷，否则退化为逐像素换序，避免越界读写
+        var direct = !swap && stride == _bitmapStride && stride >= rowBytes;
         fixed (Byte* source = frame.Data.Span)
         {
-            var dest = (Byte*)_hBitmap;
+            var dest = (Byte*)_bits;
             for (var y = 0; y < frame.Height; y++)
             {
                 var src = source + y * stride;
-                var dst = dest + y * rowBytes;
-                if (swap)
+                var dst = dest + y * _bitmapStride;
+                if (direct)
+                {
+                    Buffer.MemoryCopy(src, dst, _bitmapStride, rowBytes);
+                }
+                else
                 {
                     for (var x = 0; x < rowBytes; x += 4)
                     {
@@ -59,15 +72,9 @@ public sealed class GdiPresenter : IDisposable
                         dst[x + 3] = src[x + 3];
                     }
                 }
-                else
-                {
-                    Buffer.MemoryCopy(src, dst, rowBytes, rowBytes);
-                }
             }
         }
 
-        var rect = new RECT();
-        NativeMethods.GetClientRect(WindowHandle, out rect);
         NativeMethods.BitBlt(targetDc, 0, 0, Math.Min(rect.Width, frame.Width), Math.Min(rect.Height, frame.Height), _hdc, 0, 0, NativeMethods.SRCCOPY);
     }
 
@@ -99,6 +106,9 @@ public sealed class GdiPresenter : IDisposable
 
         _bitmapWidth = width;
         _bitmapHeight = height;
+
+        // 32 位 DIB 的每行字节数按 4 字节对齐；帧的行跨距是驱动实现细节，不能假设两者相等
+        _bitmapStride = (width * 32 + 31) / 32 * 4;
         _bmi = new BITMAPINFO
         {
             bmiHeader = new BITMAPINFOHEADER
@@ -112,7 +122,12 @@ public sealed class GdiPresenter : IDisposable
             },
         };
 
-        _hBitmap = NativeMethods.CreateDIBSection(_hdc, ref _bmi, 0, out _, IntPtr.Zero, 0);
+        _hBitmap = NativeMethods.CreateDIBSection(_hdc, ref _bmi, 0, out var bits, IntPtr.Zero, 0);
         _hOld = _hBitmap != IntPtr.Zero ? NativeMethods.SelectObject(_hdc, _hBitmap) : IntPtr.Zero;
+
+        // DIBSection 必须使用系统返回的位指针写入，不能按位图句柄当内存地址；
+        // 部分环境下 GDI 句柄与映射地址并不相同，直接写句柄会踩坏受保护内存
+        _bits = bits;
+        if (_hBitmap == IntPtr.Zero || _bits == IntPtr.Zero) _hBitmap = IntPtr.Zero;
     }
 }
