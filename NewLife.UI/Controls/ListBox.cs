@@ -50,10 +50,54 @@ public class ListBox : Control, Input.IInputAware
         Focusable = true;
         InputHandlers.Add(OnPointerUp);
         InputHandlers.Add(OnKeyDown);
+        InputHandlers.Add(OnWheel);
     }
 
     /// <summary>排列方向，默认纵向</summary>
     public Layout.UiOrientation Orientation { get; set; } = Layout.UiOrientation.Vertical;
+
+    /// <summary>是否启用虚拟化：只对可见窗口内的子项测量与排布，其余子项跳过</summary>
+    public Boolean IsVirtualized { get; set; }
+
+    /// <summary>虚拟化时的滚动偏移，单位逻辑像素；为 0 表示从第一项开始</summary>
+    public Double ScrollOffset
+    {
+        get => _scrollOffset;
+        set
+        {
+            var max = Math.Max(0, TotalExtent - ViewportExtent);
+            var next = Math.Clamp(value, 0, max);
+            if (Math.Abs(_scrollOffset - next) < 0.01) return;
+
+            _scrollOffset = next;
+            Invalidate(UiInvalidation.Measure | UiInvalidation.Render);
+        }
+    }
+    private Double _scrollOffset;
+
+    /// <summary>全部子项在主轴上的总长度；虚拟化时按子项数量直接推算</summary>
+    public Double TotalExtent
+    {
+        get
+        {
+            if (!IsVirtualized) return 0;
+            return Orientation == Layout.UiOrientation.Horizontal ? Children.Count * ItemHeight : Children.Count * ItemHeight;
+        }
+    }
+
+    /// <summary>当前可见视口在主轴上的长度</summary>
+    public Double ViewportExtent => Orientation == Layout.UiOrientation.Horizontal ? Bounds.Width : Bounds.Height;
+
+    /// <summary>滚动到指定子项，使其进入可见窗口</summary>
+    /// <param name="index">子项索引</param>
+    public void ScrollIntoView(Int32 index)
+    {
+        if (!IsVirtualized || index < 0 || index >= Children.Count) return;
+
+        var start = index * ItemHeight;
+        if (start < ScrollOffset) ScrollOffset = start;
+        else if (start + ItemHeight > ScrollOffset + ViewportExtent) ScrollOffset = start + ItemHeight - ViewportExtent;
+    }
 
     /// <summary>事件处理器集合</summary>
     public IList<Action<UiElement, Input.UiInputEvent>> InputHandlers { get; } = [];
@@ -102,46 +146,103 @@ public class ListBox : Control, Input.IInputAware
         Invalidate(UiInvalidation.Measure | UiInvalidation.Render);
     }
 
-    /// <summary>按方向累加子项尺寸；纵向时高度为项目之和，横向时宽度为项目之和</summary>
+    /// <summary>按方向累加子项尺寸；虚拟化时只测量可见窗口内的子项，高度按总项数推算</summary>
     /// <param name="available">可用尺寸</param>
     /// <returns>内容尺寸</returns>
     protected override Layout.UiSize MeasureCore(Layout.UiSize available)
     {
         var horizontal = Orientation == Layout.UiOrientation.Horizontal;
-        var total = 0d;
+
+        if (IsVirtualized)
+        {
+            // 虚拟化：成本与可见项数量成正比，与总项数无关
+            var viewport = horizontal ? available.Width : available.Height;
+            var total = Children.Count * ItemHeight;
+            var (first, last) = GetVisibleRange(viewport);
+            for (var i = first; i <= last; i++)
+            {
+                if (Children[i] is not ListBoxItem item) continue;
+                item.Measure(horizontal
+                    ? new Layout.UiSize(ItemHeight, Double.IsFinite(viewport) ? viewport : 0)
+                    : new Layout.UiSize(available.IsWidthInfinite ? 0 : available.Width, ItemHeight));
+            }
+
+            return horizontal
+                ? new Layout.UiSize(total, available.IsHeightInfinite ? ItemHeight : available.Height)
+                : new Layout.UiSize(available.IsWidthInfinite ? 0 : available.Width, total);
+        }
+
+        var sum = 0d;
         foreach (var child in Children)
         {
             if (child is not Control control) continue;
             var size = horizontal
                 ? control.Measure(new Layout.UiSize(200, available.IsHeightInfinite ? 0 : available.Height))
                 : control.Measure(new Layout.UiSize(available.IsWidthInfinite ? 0 : available.Width, ItemHeight));
-            total += horizontal ? size.Width : size.Height;
+            sum += horizontal ? size.Width : size.Height;
         }
 
         return horizontal
-            ? new Layout.UiSize(total, available.IsHeightInfinite ? ItemHeight : available.Height)
-            : new Layout.UiSize(available.IsWidthInfinite ? 0 : available.Width, total);
+            ? new Layout.UiSize(sum, available.IsHeightInfinite ? ItemHeight : available.Height)
+            : new Layout.UiSize(available.IsWidthInfinite ? 0 : available.Width, sum);
     }
 
-    /// <summary>按排列方向依次排布子项</summary>
+    /// <summary>按排列方向依次排布子项；虚拟化时只排布可见窗口内的子项，其余折叠为零矩形</summary>
     /// <param name="rect">内容区矩形</param>
     protected override void ArrangeCore(Layout.UiRect rect)
     {
         var horizontal = Orientation == Layout.UiOrientation.Horizontal;
+
+        // 子元素拿到的是相对父元素的矩形，先减掉本元素的 Bounds 偏移
+        var baseX = rect.X - Bounds.X;
+        var baseY = rect.Y - Bounds.Y;
+
+        if (IsVirtualized)
+        {
+            var (first, last) = GetVisibleRange(horizontal ? rect.Width : rect.Height);
+            for (var i = 0; i < Children.Count; i++)
+            {
+                if (Children[i] is not Control control) continue;
+
+                if (i < first || i > last)
+                {
+                    // 窗口外的子项排到零矩形，命中测试与绘制都会跳过它们
+                    control.Arrange(Layout.UiRect.Empty);
+                    continue;
+                }
+
+                var start = i * ItemHeight - ScrollOffset;
+                control.Arrange(horizontal
+                    ? new Layout.UiRect(baseX + start, baseY, ItemHeight, rect.Height)
+                    : new Layout.UiRect(baseX, baseY + start, rect.Width, ItemHeight));
+            }
+            return;
+        }
+
         var offset = 0d;
         foreach (var child in Children)
         {
             if (child is not Control control) continue;
 
-            // 子元素拿到的是相对父元素的矩形，先减掉本元素的 Bounds 偏移
-            var x = rect.X - Bounds.X;
-            var y = rect.Y - Bounds.Y;
             var slot = horizontal
-                ? new Layout.UiRect(x + offset, y, control.DesiredSize.Width, rect.Height)
-                : new Layout.UiRect(x, y + offset, rect.Width, ItemHeight);
+                ? new Layout.UiRect(baseX + offset, baseY, control.DesiredSize.Width, rect.Height)
+                : new Layout.UiRect(baseX, baseY + offset, rect.Width, ItemHeight);
             control.Arrange(slot);
             offset += horizontal ? slot.Width : slot.Height;
         }
+    }
+
+    /// <summary>按滚动偏移算出可见子项区间，两端各多算一项以减少滚动时的跳变</summary>
+    /// <param name="viewport">视口主轴长度</param>
+    /// <returns>首个与最后一个可见索引</returns>
+    private (Int32 First, Int32 Last) GetVisibleRange(Double viewport)
+    {
+        if (Children.Count == 0) return (0, -1);
+        if (!Double.IsFinite(viewport) || viewport <= 0) return (0, Children.Count - 1);
+
+        var first = (Int32)Math.Floor(ScrollOffset / ItemHeight) - 1;
+        var last = (Int32)Math.Ceiling((ScrollOffset + viewport) / ItemHeight);
+        return (Math.Clamp(first, 0, Children.Count - 1), Math.Clamp(last, 0, Children.Count - 1));
     }
 
     /// <summary>命中列表项时切换到对应项，并标记事件已处理</summary>
@@ -162,6 +263,18 @@ public class ListBox : Control, Input.IInputAware
             else SelectedItem = item;
             return;
         }
+    }
+
+    /// <summary>滚轮滚动：虚拟化列表按行高推进滚动偏移</summary>
+    /// <param name="sender">元素</param>
+    /// <param name="e">输入事件</param>
+    internal void OnWheel(UiElement sender, Input.UiInputEvent e)
+    {
+        if (!IsVirtualized || e.Type != Input.UiInputEventType.Wheel) return;
+
+        var delta = e.Delta == 0 ? ItemHeight * 3 : e.Delta * ItemHeight * 3;
+        ScrollOffset += delta;
+        e.Handled = true;
     }
 
     /// <summary>多选模式下增减选中项；未按修饰键时先清空再选中，行为接近系统列表</summary>
