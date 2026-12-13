@@ -41,6 +41,12 @@ public static class UiInputRouter
         if (e.Type == UiInputEventType.PointerDown) SetPressed(hit.Value.Element, true);
 
         var target = hit.Value.Element;
+
+        // 把命中结果里的局部坐标带进事件，控件无需再换算窗口坐标
+        e.LocalX = hit.Value.X;
+        e.LocalY = hit.Value.Y;
+        e.Source = target;
+
         if (e.Type == UiInputEventType.PointerDown) FocusOn(target);
         RaiseBubble(target, e);
 

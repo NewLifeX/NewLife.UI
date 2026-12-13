@@ -77,6 +77,15 @@ public sealed class UiInputEvent
     /// <summary>文本内容，仅 <see cref="UiInputEventType.TextInput"/> 使用</summary>
     public String? Text { get; init; }
 
+    /// <summary>命中结果带来的局部纵坐标；非路由命中时为 -1，供控件免去二次换算</summary>
+    public Double LocalY { get; set; } = -1;
+
+    /// <summary>命中结果带来的局部横坐标；非路由命中时为 -1</summary>
+    public Double LocalX { get; set; } = -1;
+
+    /// <summary>本次事件的命中元素，供控件判断局部坐标属于哪个元素</summary>
+    public UiElement? Source { get; set; }
+
     /// <summary>是否已被处理，用于冒泡阶段提前终止</summary>
     public Boolean Handled { get; set; }
 

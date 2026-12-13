@@ -58,7 +58,9 @@ public sealed class UiApplication : IDisposable
     /// <returns>发生布局时为真</returns>
     public Boolean UpdateLayout()
     {
-        if (!_host.LayoutRequested) return false;
+        // 首帧必须完成一次布局，否则元素没有 Bounds，命中测试与绘制都会落空
+        var first = Root is Controls.Control control && control.Bounds.IsEmpty;
+        if (!_host.LayoutRequested && !first) return false;
 
         _host.RunLayout();
         return true;

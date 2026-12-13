@@ -252,7 +252,17 @@ public class ListBox : Control, Input.IInputAware
     {
         if (e.Type != Input.UiInputEventType.PointerUp || e.Button != Input.UiPointerButton.Left) return;
 
-        // 指针坐标是窗口逻辑坐标，直接按各子项的窗口矩形判断，避免再依赖一次全树命中测试
+        // 事件可能从列表项冒泡上来，先把局部坐标换算到列表自身再算索引
+        var localY = ToLocalY(e);
+        if (localY >= 0 && TryGetIndexAt(localY, out var index))
+        {
+            e.Handled = true;
+            if (IsMultiSelect) ToggleMultiSelect((ListBoxItem)Children[index], e.IsControlDown || e.IsShiftDown);
+            else SelectIndex(index);
+            return;
+        }
+
+        // 没有局部坐标（程序化合成的事件）时退回逐项判断
         for (var i = 0; i < Children.Count; i++)
         {
             if (Children[i] is not ListBoxItem item) continue;
@@ -263,6 +273,39 @@ public class ListBox : Control, Input.IInputAware
             else SelectedItem = item;
             return;
         }
+    }
+
+    /// <summary>把事件自带的局部坐标换算为相对列表顶部的纵坐标</summary>
+    /// <param name="e">输入事件</param>
+    /// <returns>相对列表顶部的纵坐标；无法换算时返回 -1</returns>
+    private Double ToLocalY(Input.UiInputEvent e)
+    {
+        if (e.LocalY < 0) return -1;
+
+        // 命中元素是列表自身时直接可用，从子项冒泡上来时要补上子项的偏移
+        if (e.Source == this) return e.LocalY;
+
+        var top = GetBoundsInWindow().Y;
+        return e.Y - top;
+    }
+
+    /// <summary>按相对列表内容区的纵向坐标算出命中的子项索引</summary>
+    /// <param name="localY">相对列表顶部的纵向坐标</param>
+    /// <param name="index">子项索引</param>
+    /// <returns>命中子项时为真</returns>
+    public Boolean TryGetIndexAt(Double localY, out Int32 index)
+    {
+        index = -1;
+        if (Orientation == Layout.UiOrientation.Horizontal) return false;
+
+        var offset = localY - Padding.Top + (IsVirtualized ? ScrollOffset : 0);
+        if (offset < 0) return false;
+
+        var candidate = (Int32)Math.Floor(offset / ItemHeight);
+        if (candidate < 0 || candidate >= Children.Count) return false;
+
+        index = candidate;
+        return true;
     }
 
     /// <summary>滚轮滚动：虚拟化列表按行高推进滚动偏移</summary>
