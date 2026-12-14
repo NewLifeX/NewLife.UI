@@ -17,6 +17,15 @@ public class Label : Control
     /// <summary>背景圆角半径，单位逻辑像素</summary>
     public Double CornerRadius { get; set; } = 4;
 
+    /// <summary>左侧分隔线颜色，用于侧栏右缘等 1px 装饰线；为空不画</summary>
+    public ImageColor? BorderRightBrush { get; set; }
+
+    /// <summary>底部水平分隔线颜色，用于标题栏底边等 1px 装饰线；为空不画</summary>
+    public ImageColor? BorderBottomBrush { get; set; }
+
+    /// <summary>顶部水平分隔线颜色，用于状态栏顶边等 1px 装饰线；为空不画</summary>
+    public ImageColor? BorderTopBrush { get; set; }
+
     /// <summary>按文本长度估算内容宽度，高度取字号；开启换行后按可用宽度分行累加高度</summary>
     /// <param name="available">可用尺寸</param>
     /// <returns>内容尺寸</returns>
@@ -81,7 +90,7 @@ public class Label : Control
     public Boolean Wrap { get; set; }
 
     /// <summary>行高倍数，用于换行后的高度估算与基线对齐</summary>
-    public Double LineHeight { get; set; } = 1.4;
+    public Double LineHeight { get; set; } = 1.25;
 
     /// <summary>字号，单位逻辑像素</summary>
     public Double FontSize { get; set; } = 14;

@@ -302,6 +302,37 @@ public class UiFluentTests
     }
 
     [Fact]
+    [DisplayName("标签按声明字号绘制，22px 标题明显大于 12px 正文")]
+    public void Label_UsesDeclaredFontSize()
+    {
+        var theme = CreateTheme();
+        var root = new StackPanel { Width = 200, Height = 120, Background = ImageColor.FromRgb(255, 255, 255) };
+        root.Children.Add(new Label { Text = "统一样例", FontSize = 22, FontWeight = 600, Foreground = ImageColor.FromRgb(0, 0, 0) });
+        root.Children.Add(new Label { Text = "统一样例", FontSize = 12, Foreground = ImageColor.FromRgb(0, 0, 0) });
+        var frame = Render(root, 200, 120, theme);
+
+        Int32 InkRect(Int32 top, Int32 bottom, out Int32 width, out Int32 height)
+        {
+            var minX = 200; var maxX = -1; var minY = 120; var maxY = -1;
+            for (var y = top; y < bottom; y++)
+            for (var x = 0; x < 200; x++)
+            {
+                if (PixelAt(frame, x, y).R >= 128) continue;
+                if (x < minX) minX = x; if (x > maxX) maxX = x;
+                if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+            width = maxX - minX + 1; height = maxY - minY + 1;
+            return maxX >= minX ? 1 : 0;
+        }
+
+        InkRect(0, 50, out var bigWidth, out var bigHeight);
+        InkRect(50, 120, out var smallWidth, out var smallHeight);
+
+        Assert.True(bigWidth > smallWidth * 1.4, $"big={bigWidth}, small={smallWidth}");
+        Assert.True(bigHeight > smallHeight * 1.3, $"big={bigHeight}, small={smallHeight}");
+    }
+
+    [Fact]
     [DisplayName("TTC 字体集合优先使用微软雅黑 UI 面")]
     public void FontProbe_PrefersYaHeiUiFace()
     {

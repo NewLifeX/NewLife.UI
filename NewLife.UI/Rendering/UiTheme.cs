@@ -74,8 +74,25 @@ public sealed record UiTheme
     /// <summary>默认字体集合，为空时回退到系统字体探测</summary>
     public RenderFontCollection? Fonts { get; set; }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(Double Size, Boolean Bold), RenderFontCollection?> _sizedFonts = new();
+
     /// <summary>半粗体字体集合，供标题、数字等字重 600 的文本使用；为空时回退到合成加粗</summary>
     public RenderFontCollection? BoldFonts { get; set; }
+
+    /// <summary>按逻辑字号取一组与基准字面无差别、但像素尺寸匹配的字形集合；RenderFont 的 Size 在创建时固定，不能把 14px 字面直接拿去画 22px 标题</summary>
+    public RenderFontCollection? FontsAt(Double size, Boolean bold = false)
+    {
+        if (size <= 0) size = 14;
+        EnsureFonts();
+        var baseFonts = bold ? BoldFonts ?? Fonts : Fonts;
+        if (baseFonts == null) return null;
+        if (Math.Abs(baseFonts.DefaultFont.Size - size) < 0.01 && (bold || Math.Abs(baseFonts.DefaultFont.Size - size) < 0.01)) return baseFonts;
+        return _sizedFonts.GetOrAdd((size, bold), _ => {
+            var fonts = new List<RenderFont>(baseFonts.Fonts.Count);
+            foreach (var font in baseFonts.Fonts) fonts.Add(new RenderFont(font.Font, (Single)size, bold ? font.Bold : false, font.Italic));
+            return new RenderFontCollection([.. fonts]);
+        });
+    }
 
     /// <summary>浅色主题（默认值即为浅色）</summary>
     /// <returns>新的主题实例</returns>

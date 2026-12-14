@@ -88,6 +88,8 @@ public sealed class UiCompositor
         {
             DrawSelf(element, x, y);
             foreach (var child in element.Children) DrawElement(child, x, y);
+            // 子元素绘制完后在面板最上层补画窗格分隔线，避免被子元素覆盖
+            if (element is DockPanel overlayPanel) DrawChromeDividers(overlayPanel, x, y);
         }
         finally
         {
@@ -273,10 +275,16 @@ public sealed class UiCompositor
         {
             DrawRoundedBorder(x, y, label.Bounds.Width, label.Bounds.Height, label.CornerRadius, ((Control)label).BorderThickness, ((Control)label).BorderBrush.Value);
         }
+        // 1px 三边装饰线（标题栏底边、状态栏顶边、侧栏右缘），设计稿有而此前缺失
+        var labelWidth = label.Bounds.Width;
+        var labelHeight = label.Bounds.Height;
+        if (label.BorderBottomBrush != null) DrawSurface(x, y + labelHeight - 1, labelWidth, 1, label.BorderBottomBrush.Value);
+        if (label.BorderTopBrush != null) DrawSurface(x, y, labelWidth, 1, label.BorderTopBrush.Value);
+        if (label.BorderRightBrush != null) DrawSurface(x + labelWidth - 1, y, 1, labelHeight, label.BorderRightBrush.Value);
 
         var paint = CreatePaint(label.Foreground ?? _theme.Foreground);
-        var fonts = SelectFonts(label.IsBold);
         var fontSize = _theme.ScaleFont(label.FontSize);
+        var fonts = SelectFonts(label.IsBold, fontSize);
 
         // 单行标签按内容宽度贴左绘制；只有声明了居中（Width 固定且是徽标/胶囊）才居中。
         // 之前一律按整行宽度居中，卡片里的字段名、列表状态文字都漂到中间，与设计稿的左右贴边不符
@@ -288,11 +296,38 @@ public sealed class UiCompositor
             DrawTextAt(label.Text, x, y + label.Bounds.Height / 2, fontSize, paint, fonts);
     }
 
+    /// <summary>绘制设计稿中的标题栏底边、状态栏顶边与侧栏右缘 1px 分隔线</summary>
+    private void DrawChromeDividers(DockPanel panel, Double x, Double y)
+    {
+        if (panel.Dock == UiDock.None)
+        {
+            foreach (var child in panel.Children)
+            {
+                if (!child.IsRenderVisible || child is not Control control || child.Bounds.Width <= 0 || child.Bounds.Height <= 0) continue;
+                var cx = x + child.Bounds.X;
+                var cy = y + child.Bounds.Y;
+                if (control.Dock == UiDock.Top)
+                    DrawSurface(cx, cy + child.Bounds.Height - 1, child.Bounds.Width, 1, _theme.Divider);
+                else if (control.Dock == UiDock.Bottom)
+                    DrawSurface(cx, cy, child.Bounds.Width, 1, _theme.Divider);
+            }
+            return;
+        }
+        if (panel.Dock == UiDock.Fill)
+        {
+            foreach (var child in panel.Children)
+            {
+                if (child is Control { Dock: UiDock.Left } control && child.IsRenderVisible && child.Bounds.Width > 0 && child.Bounds.Height > 0)
+                    DrawSurface(x + child.Bounds.X + child.Bounds.Width - 1, y + child.Bounds.Y, 1, child.Bounds.Height, _theme.Divider);
+            }
+        }
+    }
+
     /// <summary>把长文本按标签实测宽度逐字断行，从 top 起逐行绘制；用于页头副标题这类随窗口伸缩的说明文字</summary>
     private void DrawWrappedText(String? text, Double x, Double width, Double top, Double fontSize, RenderPaint paint, RenderFontCollection? fonts)
     {
-        fonts ??= SelectFonts(false);
-        if (text.IsNullOrEmpty() || width <= 0 || (fonts ??= _theme.Fonts ??= UiFontProbe.Detect(fontSize)) == null) return;
+        fonts ??= SelectFonts(false, fontSize);
+        if (text.IsNullOrEmpty() || width <= 0 || fonts == null) return;
 
         // 英文单词优先整体换行：先按空格切成词，词放不下才退到把当前行收尾。
         // 若纯逐字断行，标题说明会把 “macOS” 劈成 “mac” 和 “OS”，观感与设计稿的双行排版不符
@@ -336,7 +371,7 @@ public sealed class UiCompositor
         }
         if (current.Length > 0) lines.Add(current.ToString());
 
-        var lineHeight = fontSize * 1.4;
+        var lineHeight = fontSize * 1.25;
         for (var i = 0; i < lines.Count; i++)
         {
             var layout = RenderTextLayout.Create(lines[i], fonts, Single.MaxValue, RenderTextAlignment.Left);
@@ -364,8 +399,8 @@ public sealed class UiCompositor
             DrawRoundedBorder(x - 2, top - 2, button.Bounds.Width + 4, button.Bounds.Height + 4, button.CornerRadius + 2, 2, _theme.Accent);
 
         var paint = CreatePaint(foreground);
-        var fonts = SelectFonts(button.IsBold);
         var fontSize = _theme.ScaleFont(button.FontSize);
+        var fonts = SelectFonts(button.IsBold, fontSize);
         DrawTextCentered(button.Content, x, top + button.Bounds.Height / 2, button.Bounds.Width, fontSize, paint, fonts);
     }
 
@@ -428,7 +463,7 @@ public sealed class UiCompositor
         var textY = y + bounds.Height / 2;
         if (text.IsNullOrEmpty() && !textBox.Placeholder.IsNullOrEmpty())
         {
-            DrawTextAt(textBox.Placeholder, x + textBox.InnerPadding, textY, textSize, CreatePaint(_theme.MutedForeground));
+            DrawTextAt(textBox.Placeholder, x + textBox.InnerPadding, textY, textSize, CreatePaint(_theme.MutedForeground), SelectFonts(false, textSize));
         }
         else
         {
@@ -442,7 +477,7 @@ public sealed class UiCompositor
                 DrawSurface(offsetX + left, y + 7, width, bounds.Height - 14, _theme.Accent);
             }
 
-            DrawTextAt(text, offsetX, textY, textSize, CreatePaint(textBox.Foreground ?? _theme.Foreground));
+            DrawTextAt(text, offsetX, textY, textSize, CreatePaint(textBox.Foreground ?? _theme.Foreground), SelectFonts(false, textSize));
 
             if (textBox.IsFocused)
             {
@@ -475,8 +510,8 @@ public sealed class UiCompositor
         }
 
         var foreground = item.IsSelected ? item.Foreground ?? _theme.AccentForeground : item.Foreground ?? _theme.Foreground;
-        var fonts = SelectFonts(item.IsBold);
         var itemSize = _theme.ScaleFont(item.FontSize);
+        var fonts = SelectFonts(item.IsBold, itemSize);
         var textY = y + height / 2;
         DrawTextAt(item.Text, x + item.LeftPadding, textY, itemSize, CreatePaint(foreground), fonts);
 
@@ -487,9 +522,10 @@ public sealed class UiCompositor
                 ? ImageColor.FromArgb(0xB0, foreground.R, foreground.G, foreground.B)
                 : _theme.MutedForeground;
             var statusSize = _theme.ScaleFont(Math.Max(10, item.FontSize - 2));
-            var statusWidth = MeasureText(item.Status, statusSize, null);
+            var statusFonts = SelectFonts(false, statusSize);
+            var statusWidth = MeasureText(item.Status, statusSize, statusFonts);
             var right = x + width - item.LeftPadding - 2;
-            DrawTextAt(item.Status, right - statusWidth, textY, statusSize, CreatePaint(statusColor), null);
+            DrawTextAt(item.Status, right - statusWidth, textY, statusSize, CreatePaint(statusColor), statusFonts);
         }
     }
 
@@ -639,8 +675,8 @@ public sealed class UiCompositor
 
     private void DrawText(String? text, Double x, Double y, Double fontSize, RenderPaint paint, RenderFontCollection? fonts = null)
     {
-        fonts ??= SelectFonts(false);
-        if (text.IsNullOrEmpty() || (fonts ??= _theme.Fonts ??= UiFontProbe.Detect(fontSize)) == null) return;
+        fonts ??= SelectFonts(false, fontSize);
+        if (text.IsNullOrEmpty() || fonts == null) return;
 
         var layout = RenderTextLayout.Create(text, fonts, Single.MaxValue, RenderTextAlignment.Left);
         _canvas.DrawTextLayout(layout, (Single)(x * _scaling), (Single)(y * _scaling), paint);
@@ -649,8 +685,8 @@ public sealed class UiCompositor
     /// <summary>以给定纵向中心绘制单行文本，用于按钮、输入框等垂直居中的控件</summary>
     private void DrawTextAt(String? text, Double x, Double centerY, Double fontSize, RenderPaint paint, RenderFontCollection? fonts = null)
     {
-        fonts ??= SelectFonts(false);
-        if (text.IsNullOrEmpty() || (fonts ??= _theme.Fonts ??= UiFontProbe.Detect(fontSize)) == null) return;
+        fonts ??= SelectFonts(false, fontSize);
+        if (text.IsNullOrEmpty() || fonts == null) return;
 
         var layout = RenderTextLayout.Create(text, fonts, Single.MaxValue, RenderTextAlignment.Left);
         var top = centerY - layout.Height / 2;
@@ -675,13 +711,13 @@ public sealed class UiCompositor
     {
         if (text.IsNullOrEmpty()) return 0;
 
-        fonts ??= SelectFonts(false) ?? _theme.Fonts;
+        fonts ??= SelectFonts(false, fontSize) ?? _theme.Fonts;
         if (fonts != null)
         {
             var layout = RenderTextLayout.Create(text, fonts, Single.MaxValue, RenderTextAlignment.Left);
-            // 排版尺寸按主题基准字号算得，控件字号不同时按比例换算
-            var ratio = fontSize / Math.Max(1, _theme.FontSize);
-            return layout.Width * ratio;
+            // 字体集合已按目标字号构造，不能再按主题基准字号二次缩放
+            if (Math.Abs(fonts.DefaultFont.Size - fontSize) < 0.01) return layout.Width;
+            return layout.Width * (fontSize / Math.Max(1, fonts.DefaultFont.Size));
         }
 
         return EstimateWidth(text, fontSize);
@@ -690,7 +726,7 @@ public sealed class UiCompositor
     /// <summary>按字重选取字体集合：粗体优先用主题的粗体字面，缺失时回退常规字面</summary>
     /// <param name="bold">是否粗体</param>
     /// <returns>字体集合，可能为空</returns>
-    private RenderFontCollection? SelectFonts(Boolean bold) => bold ? _theme.BoldFonts ?? _theme.Fonts : _theme.Fonts;
+    private RenderFontCollection? SelectFonts(Boolean bold, Double fontSize = 0) => fontSize > 0 ? _theme.FontsAt(fontSize, bold) : (bold ? _theme.BoldFonts ?? _theme.Fonts : _theme.Fonts);
 
     /// <summary>按字符宽度估算文本宽度，用于居中与裁剪；真实字距由字体排版决定</summary>
     /// <param name="text">文本</param>
