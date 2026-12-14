@@ -1,22 +1,15 @@
 <Project>
 
-  <!-- 平台工作负载探测：CI 的通用 runner 只装标准 SDK，缺 android/ios/maccatalyst 工作负载。
-       缺工作负载时跳过平台 TFM、只构建纯托管目标，避免 `dotnet build NewLife.UI.slnx` 整体失败；
-       装了工作负载的本机与发布环境仍构建完整目标。
-       可用 -p:HasAndroidWorkload=true 之类在命令行强制覆盖。-->
+  <!--
+    平台工作负载开关：Android/iOS/MacCatalyst 目标需要对应工作负载，CI 的通用 runner 只装标准 SDK。
+    本文件只提供默认值与命令行覆盖入口（-p:HasXxxWorkload=true，打包/发布流显式开启），
+    具体工程按自己的平台目标与工作负载情况决定是否降级为纯托管。
+    注意：不要在这里用 MSBuildExtensionsPath 推导 dotnet 根目录去探测 packs 目录——
+    Visual Studio 的 MSBuild 把 MSBuildExtensionsPath 指向 VS 安装目录，会得到 C:\packs 这类
+    不存在路径；Directory.Build.props 求值失败会让整个解决方案无法加载。
+  -->
 
   <PropertyGroup>
-    <_DotnetPacksDir>$([System.IO.Path]::GetFullPath('$(MSBuildExtensionsPath)/../../packs'))</_DotnetPacksDir>
-    <_AndroidPacks>$([System.IO.Directory]::GetDirectories('$(_DotnetPacksDir)', 'Microsoft.Android.Sdk.*'))</_AndroidPacks>
-    <_IOSPacks>$([System.IO.Directory]::GetDirectories('$(_DotnetPacksDir)', 'Microsoft.iOS.Sdk.*'))</_IOSPacks>
-    <_MacCatPacks>$([System.IO.Directory]::GetDirectories('$(_DotnetPacksDir)', 'Microsoft.MacCatalyst.Sdk.*'))</_MacCatPacks>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <HasAndroidWorkload Condition="'$(HasAndroidWorkload)' == '' And '$(_AndroidPacks)' != ''">true</HasAndroidWorkload>
-    <HasIOSWorkload Condition="'$(HasIOSWorkload)' == '' And '$(_IOSPacks)' != ''">true</HasIOSWorkload>
-    <HasMacCatalystWorkload Condition="'$(HasMacCatalystWorkload)' == '' And '$(_MacCatPacks)' != ''">true</HasMacCatalystWorkload>
-
     <HasAndroidWorkload Condition="'$(HasAndroidWorkload)' == ''">false</HasAndroidWorkload>
     <HasIOSWorkload Condition="'$(HasIOSWorkload)' == ''">false</HasIOSWorkload>
     <HasMacCatalystWorkload Condition="'$(HasMacCatalystWorkload)' == ''">false</HasMacCatalystWorkload>

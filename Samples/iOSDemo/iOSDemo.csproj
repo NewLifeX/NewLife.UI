@@ -3,6 +3,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TargetFramework>net10.0-ios</TargetFramework>
+    <!-- iOS 平台独占样例，只能引用平台后端：缺工作负载或 Windows 宿主编译时降级为空编译，
+         避免 VS/dotnet 构建整个解决方案时失败。打包发布不涉及样例 -->
+    <SkipBuild Condition="'$(HasIOSWorkload)' != 'true' Or $([MSBuild]::IsOSPlatform('Windows'))">true</SkipBuild>
+    <EnableDefaultCompileItems Condition="'$(HasIOSWorkload)' != 'true' Or $([MSBuild]::IsOSPlatform('Windows'))">false</EnableDefaultCompileItems>
+    <EnableDefaultItems Condition="'$(HasIOSWorkload)' != 'true' Or $([MSBuild]::IsOSPlatform('Windows'))">false</EnableDefaultItems>
+    <SkipCompilerExecution Condition="'$(HasIOSWorkload)' != 'true' Or $([MSBuild]::IsOSPlatform('Windows'))">true</SkipCompilerExecution>
+    <AppendTargetFrameworkToOutputPath Condition="'$(HasIOSWorkload)' != 'true' Or $([MSBuild]::IsOSPlatform('Windows'))">false</AppendTargetFrameworkToOutputPath>
     <OutputType>Exe</OutputType>
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <ApplicationId>com.newlifex.ui.iosdemo</ApplicationId>
@@ -12,8 +19,13 @@
     <OutputPath>..\..\Bin\iOSDemo</OutputPath>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(HasIOSWorkload)' == 'true' And !$([MSBuild]::IsOSPlatform('Windows'))">
     <ProjectReference Include="..\..\NewLife.UI\NewLife.UI.csproj" />
     <ProjectReference Include="..\..\NewLife.UI.iOS\NewLife.UI.iOS.csproj" />
   </ItemGroup>
+  <!-- 跳过编译时编译器不产出程序集，复制步骤也要关掉，否则报找不到 dll -->
+  <PropertyGroup Condition="'$(HasIOSWorkload)' != 'true' Or $([MSBuild]::IsOSPlatform('Windows'))">
+    <CopyBuildOutputToOutputDirectory>false</CopyBuildOutputToOutputDirectory>
+    <CopyOutputSymbolsToOutputDirectory>false</CopyOutputSymbolsToOutputDirectory>
+  </PropertyGroup>
 </Project>

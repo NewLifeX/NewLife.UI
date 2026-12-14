@@ -30,8 +30,10 @@
     <PackageTags>UI;界面;布局;控件;跨平台;渲染;新生命团队;NewLife;$(AssemblyName)</PackageTags>
     <!-- 桌面 TFM 供解决方案编译；net10.0-ios 为真实 iOS 平台目标 -->
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
-    <!-- 平台目标需要对应工作负载；缺失时只构建托管部分，避免 dotnet build 整个解决方案失败 -->
-    <TargetFrameworks Condition="'$(HasIOSWorkload)' == 'true'">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
+    <!-- 平台目标需要工作负载，且 Windows 宿主的 dotnet 不带 Windows 版 iOS SDK（只有 VS 集成），
+         直接构建 net10.0-ios 会失败；缺任一条件时只构建托管部分。
+         打包/发布流在 macOS runner 上用 -p:HasIOSWorkload 之类的开关或本机 packs 自然满足 -->
+    <TargetFrameworks Condition="'$(HasIOSWorkload)' == 'true' And !$([MSBuild]::IsOSPlatform('Windows'))">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
     <OutputPath>$(MSBuildThisFileDirectory)..\Bin\</OutputPath>
     <AssemblyTitle>NewLife UI iOS</AssemblyTitle>
     <Description>iOS platform back-end for NewLife.UI: UIKit window and CoreText integration. 新生命界面框架 iOS 平台后端。</Description>
@@ -42,7 +44,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj" />
+    <!-- 判定要编出 net10.0-ios 时，同时要求主库带上同名 TFM，引用协商才能通过 -->
+    <ProjectReference Include="..\NewLife.UI\NewLife.UI.csproj"
+                      AdditionalProperties="UsePlatformTargetFramework=$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
 
   <PropertyGroup>

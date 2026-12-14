@@ -28,6 +28,13 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- 平台 TFM 只编出同一份纯托管程序集，作用是让平台后端工程引用本库时能协商到同名 TFM
+         （引用方按自己的最近 TFM 改写本工程的 TargetFramework，本库缺对应 TFM 时整个解决方案构建失败）。
+         Android 后端只有平台目标，恒需；iOS/macOS 后端判定工作负载可用且在非 Windows 宿主构建时传
+         UsePlatformTargetFramework=true。这些目标不引入平台包，打包产物与纯托管目标一致 -->
+    <UsePlatformTargetFramework Condition="'$(UsePlatformTargetFramework)' == ''">false</UsePlatformTargetFramework>
+    <UsePlatformTargetFramework Condition="'$(MSBuildProjectName)' == 'NewLife.UI.Android'">true</UsePlatformTargetFramework>
+    <TargetFrameworks Condition="'$(UsePlatformTargetFramework)' == 'true'">$(TargetFrameworks);net10.0-android;net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
     <OutputPath>$(MSBuildThisFileDirectory)..\Bin\</OutputPath>
     <AssemblyTitle>NewLife UI</AssemblyTitle>
     <Description>Lightweight, fully managed and AOT-friendly UI framework: element tree, layout, styling, controls and input routing on top of the NewLife.Imaging rasterizer. 纯托管轻量界面框架。</Description>
