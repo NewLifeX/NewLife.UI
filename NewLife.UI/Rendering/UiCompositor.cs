@@ -344,35 +344,64 @@ public sealed class UiCompositor
         fonts ??= SelectFonts(false, fontSize);
         if (text.IsNullOrEmpty() || width <= 0 || fonts == null) return;
 
-        // 英文单词优先整体换行：先按空格切成词，词放不下才退到把当前行收尾。
-        // 若纯逐字断行，标题说明会把 “macOS” 劈成 “mac” 和 “OS”，观感与设计稿的双行排版不符
+        // 与浏览器一致：英文单词与数字串整体保留，汉字与全角标点可逐字换行，空格随词挂在前一个词后并允许在此处折行
         var lines = new List<String>();
         var current = new System.Text.StringBuilder();
         var currentWidth = 0d;
-        var tokens = text.Split(' ');
-        for (var ti = 0; ti < tokens.Length; ti++)
+        var tokens = new List<String>();
+        var latin = new System.Text.StringBuilder();
+        void FlushLatin()
         {
-            var word = tokens[ti];
-            var separator = ti > 0 ? " " : "";
-            var wordText = separator + word;
-            var wordWidth = MeasureText(wordText, fontSize, fonts);
-            if (currentLength(current) > 0 && currentWidth + wordWidth > width)
+            if (latin.Length > 0) { tokens.Add(latin.ToString()); latin.Clear(); }
+        }
+        foreach (var c in text)
+        {
+            if (c == '\n')
+            {
+                FlushLatin();
+                tokens.Add("\n");
+            }
+            else if (c == ' ' || c == '\t')
+            {
+                FlushLatin();
+                if (tokens.Count > 0 && tokens[^1] != "\n") tokens[^1] += c;
+                else tokens.Add(c.ToString());
+            }
+            else if (c >= 0x2E80)
+            {
+                FlushLatin();
+                tokens.Add(c.ToString());
+            }
+            else latin.Append(c);
+        }
+        FlushLatin();
+
+        foreach (var token in tokens)
+        {
+            if (token == "\n")
             {
                 lines.Add(current.ToString());
                 current.Clear();
                 currentWidth = 0;
-                wordText = word;
-                wordWidth = MeasureText(wordText, fontSize, fonts);
+                continue;
             }
-            if (wordWidth > width)
+            var tokenWidth = MeasureText(token, fontSize, fonts);
+            if (currentLength(current) > 0 && currentWidth + tokenWidth > width)
             {
-                // 单个词超过整行时退回逐字断行
-                foreach (var c in wordText)
+                // 折行时丢弃行尾空格
+                lines.Add(current.ToString().TrimEnd());
+                current.Clear();
+                currentWidth = 0;
+                if (token.Length == 1 && Char.IsWhiteSpace(token[0])) continue;
+            }
+            if (tokenWidth > width && token.Length > 1)
+            {
+                foreach (var c in token)
                 {
                     var charWidth = MeasureText(c.ToString(), fontSize, fonts);
                     if (currentLength(current) > 0 && currentWidth + charWidth > width)
                     {
-                        lines.Add(current.ToString());
+                        lines.Add(current.ToString().TrimEnd());
                         current.Clear();
                         currentWidth = 0;
                     }
@@ -381,10 +410,10 @@ public sealed class UiCompositor
                 }
                 continue;
             }
-            current.Append(wordText);
-            currentWidth += wordWidth;
+            current.Append(token);
+            currentWidth += tokenWidth;
         }
-        if (current.Length > 0) lines.Add(current.ToString());
+        lines.Add(current.ToString().TrimEnd());
 
         var lineHeight = fontSize * 1.5;
         for (var i = 0; i < lines.Count; i++)

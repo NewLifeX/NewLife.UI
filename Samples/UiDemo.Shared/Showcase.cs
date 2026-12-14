@@ -235,6 +235,7 @@ public sealed class Showcase
             Spacing = CardSpacing,
             Padding = new UiThickness(PagePadding, 20, PagePadding, PagePadding),
             StretchChildren = true,
+            Dock = UiDock.Fill,
         };
 
         // 页面标题行：用 DockPanel 右停靠主题按钮、标题块吃剩余宽度。
@@ -257,7 +258,34 @@ public sealed class Showcase
         content.Children.Add(BuildQuickStart(theme));
         content.Children.Add(BuildInputCard(theme));
         content.Children.Add(BuildListCard(theme));
-        return content;
+
+        // 与设计稿 `.content { overflow:auto }` 一致：正文溢出时右侧出现 16px 滚动条槽位，
+        // 卡片可用宽度保持约 320px（319~321，随取整略有差异），三栏统计块各约 88px，中间说明按其内宽换行
+        var viewport = new DockPanel { LastChildFill = true };
+        var rail = new StackPanel
+        {
+            Dock = UiDock.Right,
+            Width = 16,
+            Height = 1000,
+            Padding = new UiThickness(3, 2, 4, 2),
+            Background = ImageColor.FromRgb(252, 252, 252),
+        };
+        var upArrow = new Label { Text = "▲", FontSize = 5, Width = 9, Height = 5, Foreground = ImageColor.FromRgb(139, 139, 139) };
+        var topGap = new Label { Text = "", Width = 9, Height = 12 };
+        var thumb = new Label { Text = "", Width = 9, Height = 415, CornerRadius = 4, Background = ImageColor.FromRgb(139, 139, 139) };
+        var downArrow = new Label { Text = "▼", FontSize = 5, Width = 9, Height = 5, Foreground = ImageColor.FromRgb(139, 139, 139) };
+        rail.Children.Add(upArrow);
+        rail.Children.Add(topGap);
+        rail.Children.Add(thumb);
+        rail.Children.Add(new Spacer { Grow = 1 });
+        rail.Children.Add(downArrow);
+        _scrollRails.Add(rail);
+        _scrollThumbs.Add(thumb);
+        _scrollArrows.Add(upArrow);
+        _scrollArrows.Add(downArrow);
+        viewport.Children.Add(rail);
+        viewport.Children.Add(content);
+        return viewport;
     }
 
     /// <summary>快速开始卡片：主/次/文字按钮与三块统计</summary>
@@ -321,10 +349,11 @@ public sealed class Showcase
             BorderThickness = 1,
             Height = 97,
             Grow = 1,
+            StretchChildren = true,
         };
         _stats.Add(block);
         block.Children.Add(value);
-        var captionLabel = new Label { Text = caption, FontSize = 12, Foreground = theme.MutedForeground };
+        var captionLabel = new Label { Text = caption, FontSize = 12, Foreground = theme.MutedForeground, Wrap = true };
         _captions.Add(captionLabel);
         block.Children.Add(captionLabel);
         return block;
@@ -415,6 +444,7 @@ public sealed class Showcase
             ShadowColor = ImageColor.FromArgb(0x14, 0, 0, 0),
             ShadowBlur = 8,
             ShadowOffsetY = 2,
+            Padding = new UiThickness(1),
         };
         _cards.Add(card);
         var inner = new StackPanel { Padding = new UiThickness(16), Spacing = 12, StretchChildren = true };
@@ -538,6 +568,10 @@ public sealed class Showcase
             List.Background = theme.Surface;
             List.SeparatorBrush = theme.Divider;
         }
+        foreach (var rail in _scrollRails) rail.Background = IsDark ? theme.Surface : ImageColor.FromRgb(252, 252, 252);
+        var scrollColor = IsDark ? theme.MutedForeground : ImageColor.FromRgb(139, 139, 139);
+        foreach (var thumb in _scrollThumbs) thumb.Background = scrollColor;
+        foreach (var arrow in _scrollArrows) arrow.Foreground = scrollColor;
     }
 
     private readonly List<Control> _titleSurfaces = [];
@@ -553,4 +587,7 @@ public sealed class Showcase
     private readonly List<Label> _navTexts = [];
     private readonly List<Label> _captions = [];
     private readonly List<Label> _cardTitles = [];
+    private readonly List<StackPanel> _scrollRails = [];
+    private readonly List<Label> _scrollThumbs = [];
+    private readonly List<Label> _scrollArrows = [];
 }

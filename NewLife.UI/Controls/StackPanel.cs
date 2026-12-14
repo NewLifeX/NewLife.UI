@@ -93,14 +93,27 @@ public class StackPanel : Panel
         }
         if (sizes.Count > 1) used += Spacing * (sizes.Count - 1);
 
-        // 剩余空间 = 总长度 - 所有子元素的内容尺寸 - 间距；每个 Grow 子元素在自己内容尺寸之上
-        // 按权重再分一份（原有的分配语义，测试有覆盖）。Spacer 等内容为 0 的元素靠这份份额撑开
-        var spare = grow > 0 && extent > 0 && !Double.IsInfinity(extent) ? Math.Max(0, extent - used) : 0;
+        // 有 Grow 子元素且主轴长度有限时，Grow 子元素之间按权重平分“扣除固定子元素与间距后的主轴长度”，
+        // 与 CSS flex:1 一致：三个统计块等宽、Spacer 吃掉剩余空间；只有单个 Grow 子元素时退化为其内容宽加剩余空间
+        double growFloat = 0;
+        double fixedUsed = 0;
+        if (horizontal && grow > 0 && extent > 0 && !Double.IsInfinity(extent))
+        {
+            fixedUsed = sizes.Sum(x => x.Control.Grow > 0 ? 0 : x.Size);
+            growFloat = hasGrow ? extent - fixedUsed : 0;
+        }
 
         var offset = 0d;
         foreach (var (control, size) in sizes)
         {
-            var length = control.Grow > 0 && grow > 0 ? size + spare * Math.Max(0, control.Grow) / grow : size;
+            double length;
+            if (control.Grow > 0 && grow > 0 && !Double.IsInfinity(extent) && extent > 0)
+            {
+                var fixedSpacing = sizes.Count > 1 ? Spacing * (sizes.Count - 1) : 0;
+                if (horizontal) length = Math.Max(0, (extent - fixedUsed - fixedSpacing) * Math.Max(0, control.Grow) / grow);
+                else length = size + Math.Max(0, extent - used) * Math.Max(0, control.Grow) / grow;
+            }
+            else length = size;
 
             // 交叉轴不强制拉伸，保留子元素在 Measure 阶段确定的尺寸；
             // 否则标签等按内容定高的控件会被撑满整行，行高被内容撑开时文字看起来像被压扁

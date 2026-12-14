@@ -386,6 +386,25 @@ public class UiFluentTests
     }
 
     [Fact]
+    [DisplayName("横向 Grow 子元素等宽均分，内容更长也不挤压兄弟")]
+    public void StackPanel_HorizontalGrow_EqualWidthsDividesAvailable()
+    {
+        var stats = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 12 };
+        var left = new StackPanel { Grow = 1 };
+        left.Children.Add(new Label { Text = "短", FontSize = 12 });
+        var right = new StackPanel { Grow = 1 };
+        right.Children.Add(new Label { Text = "当前 DPI 缩放", FontSize = 12 });
+        stats.Children.Add(left);
+        stats.Children.Add(right);
+        stats.Measure(new UiSize(200, 100));
+        stats.Arrange(new UiRect(0, 0, 200, 100));
+
+        Assert.Equal(94, left.Bounds.Width);
+        Assert.Equal(94, right.Bounds.Width);
+        Assert.Equal(left.Bounds.Width, right.Bounds.Width);
+    }
+
+    [Fact]
     [DisplayName("TTC 字体集合优先使用微软雅黑 UI 面")]
     public void FontProbe_PrefersYaHeiUiFace()
     {
