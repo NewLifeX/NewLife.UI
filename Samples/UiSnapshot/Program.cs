@@ -84,7 +84,9 @@ public static class Program
         host.RunLayout();
 
         var theme = UiTheme.CreateLight();
-        theme.Fonts = UiFontProbe.Detect();
+        // 固定使用 Windows 自带的 Arial，避免 runner 与本机因系统字体集合不同而比较不同字形。
+        theme.Fonts = UiFontProbe.Load([@"C:\Windows\Fonts\arial.ttf"], 14, null);
+        if (theme.Fonts == null) throw new InvalidOperationException("Windows Arial font is required for the visual snapshot.");
 
         var frame = ImageFrame.Create(Width, Height, PixelFormat.Rgba32);
         host.Render(frame, theme);
