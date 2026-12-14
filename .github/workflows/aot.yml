@@ -50,6 +50,13 @@ jobs:
       shell: pwsh
       run: |
         $exe = if ($env:RUNNER_OS -eq 'Windows') { 'out/aot/UiDemo.exe' } else { 'out/aot/UiDemo' }
-        # 无头模式渲染一帧，避免在 CI 上打开窗口
-        & $exe --once
-        if ($LASTEXITCODE -ne 0) { throw "AOT binary exited with $LASTEXITCODE" }
+        # WinExe 在 PowerShell 异步启动，不等它结束就读 $LASTEXITCODE 会为空；显式等待并取进程退出码。
+        $arguments = @('--once')
+        if ($env:RUNNER_OS -eq 'Windows') {
+          $process = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru -NoNewWindow
+          $exitCode = $process.ExitCode
+        } else {
+          & $exe @arguments
+          $exitCode = $LASTEXITCODE
+        }
+        if ($exitCode -ne 0) { throw "AOT binary exited with $exitCode" }
