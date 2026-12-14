@@ -11,6 +11,7 @@ public static class UiFontProbe
     [
         // 与设计稿字体族一致：优先 Segoe UI，其次 Microsoft YaHei UI；TTC 集合由 UiFontLibrary 按面切分，
         // Load 时优先选名为 "Microsoft YaHei UI"/"Microsoft YaHei" 的面（msyh.ttc 首面是 YaHei，第二面才是 YaHei UI）
+        @"C:\Windows\Fonts\seguisb.ttf",
         @"C:\Windows\Fonts\msyhbd.ttc",
         @"C:\Windows\Fonts\msyh.ttc",
         @"C:\Windows\Fonts\segoeui.ttf",
@@ -71,7 +72,9 @@ public static class UiFontProbe
     {
         var ordered = Candidates()
             .Where(File.Exists)
-            .OrderByDescending(path => HasChineseGlyph(path))
+            // Windows 粗体与设计稿一致：拉丁字母优先 Segoe UI Semibold，汉字回退 Microsoft YaHei UI Bold
+            .OrderByDescending(path => Path.GetFileName(path).StartsWith("seguisb", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(path => HasChineseGlyph(path))
             .ToArray();
 
         return Load(ordered, size, null, bold: true);
