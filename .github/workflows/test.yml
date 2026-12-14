@@ -84,6 +84,8 @@ jobs:
     - name: Headless render smoke
       run: dotnet run --project Samples/UiDemo/UiDemo.csproj -c Release --no-build -f net10.0 -- --once --png Bin/ui-demo.png
     - name: Snapshot compare
+      # 基线由 Windows 系统字体栅格化生成；Linux 的系统字体不同，仅做前面的离屏出图冒烟。
+      if: runner.os == 'Windows'
       run: dotnet run --project Samples/UiSnapshot/UiSnapshot.csproj -c Release --no-build -f net10.0 -- Doc/基线
     - name: Linux display probe
       if: runner.os == 'Linux'
