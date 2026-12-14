@@ -20,6 +20,9 @@ public sealed class Win32Window : IDisposable
     private Direct2DPresenter? _d2dPresenter;
     private ImageFrame? _frame;
     private Boolean _disposed;
+    private Boolean _firstPaint = true;
+    private static readonly Boolean _d2dEnabled = Environment.GetEnvironmentVariable("NLUI_D2D") == "1";
+
 
     /// <summary>本次重绘需要回贴的像素区域；为空表示回贴整帧</summary>
     public (ImageFrame Frame, Int32 Left, Int32 Top, Int32 Right, Int32 Bottom)? PaintTile { get; set; }
@@ -39,7 +42,7 @@ public sealed class Win32Window : IDisposable
     /// <summary>键盘事件，参数为（原始消息号，虚拟键码/字符码，修饰键状态）</summary>
     public event EventHandler<(Int32 Message, Int32 KeyCode, Boolean Shift, Boolean Control)>? Keyboard;
 
-    /// <summary>是否优先使用 Direct2D 呈现；系统不可用时自动回落到 GDI</summary>
+    /// <summary>是否优先使用 Direct2D 呈现；默认关闭，设置环境变量 NLUI_D2D=1 后启用</summary>
     public Boolean UseDirect2D { get; set; } = true;
 
     /// <summary>背景是否由界面自行铺满；为真时跳过系统擦除，避免闪烁</summary>
@@ -95,38 +98,41 @@ public sealed class Win32Window : IDisposable
                 cbSize = (UInt32)System.Runtime.InteropServices.Marshal.SizeOf<WNDCLASSEX>(),
                 hInstance = instance,
                 lpszClassName = ClassName,
-                hbrBackground = (IntPtr)6,
+                // 不做系统擦除（WM_ERASEBKGND 已自行返回 1），背景刷留空避免多余的填充
+                hbrBackground = IntPtr.Zero,
                 lpfnWndProc = _wndProc,
             };
             NativeMethods.RegisterClassEx(ref wc);
             _classRegistered = true;
         }
-        // 传进去的是设备像素：先按当前系统 DPI 把逻辑尺寸换算过去，
-        // 否则在 150% 缩放下窗口会实际只有逻辑尺寸的 2/3 大
+        // Per-Monitor V2：DPI 变化时收到 WM_DPICHANGED，由界面按新缩放重新布局。
+        // 进程感知级别必须在建窗前定下，晚设会静默无效，界面被系统位图拉伸而发虚
+        WindowsCapabilities.EnsureDpiAwareness();
+
+        // 传入的是设备像素客户区尺寸，窗口过程按客户区换算外形；本框架用 GDI 位图贴图，
+        // 窗口保留系统重定向表面，跨平台像素一致且不依赖 D3D 交换链
         var dpi = (Int32)NativeMethods.GetDpiForSystem();
         var initialScaling = dpi <= 0 ? 1 : dpi / 96d;
+        var createWidth = Math.Max(1, (Int32)Math.Round(ClientSize.Width * initialScaling));
+        var createHeight = Math.Max(1, (Int32)Math.Round(ClientSize.Height * initialScaling));
         _handle = NativeMethods.CreateWindowExW(0, ClassName, _title, WindowStyles.WS_OVERLAPPEDWINDOW,
             WindowStyles.CW_USEDEFAULT, WindowStyles.CW_USEDEFAULT,
-            Math.Max(1, (Int32)Math.Round(ClientSize.Width * initialScaling)),
-            Math.Max(1, (Int32)Math.Round(ClientSize.Height * initialScaling)),
+            createWidth, createHeight,
             IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
         if (_handle == IntPtr.Zero) return false;
 
-        // 窗口级 DPI 才是准的：系统 DPI 在无窗口上下文里可能仍是 96。
-        // 按窗口缩放重新校正一次客户区，保证逻辑尺寸就是调用方要求的尺寸
-        var logical = ClientSize;
+        // 关键：客户区尺寸必须取自窗口真实客户区（GetClientRect），不能用「逻辑尺寸 × 缩放」推算。
+        // 高 DPI 下 CreateWindowEx 的宽高参数、AdjustWindowRectEx 的换算规则并不一致，
+        // 推算值会和真实客户区差一圈，帧与窗口对不上时只能看到未绘制的黑色
         UpdateScaling();
-        var clientWidth = (Int32)Math.Round(logical.Width * Scaling);
-        var clientHeight = (Int32)Math.Round(logical.Height * Scaling);
-        var style = NativeMethods.GetWindowLongPtrW(_handle, -16);
-        var rect = new RECT { Right = clientWidth, Bottom = clientHeight };
-        if (NativeMethods.AdjustWindowRectEx(ref rect, (UInt32)style.ToInt64(), false, 0))
-            NativeMethods.SetWindowPos(_handle, IntPtr.Zero, 0, 0, rect.Width, rect.Height, 0x0002 | 0x0004);
-        ClientSize = logical;
+        NativeMethods.GetClientRect(_handle, out var clientRect);
+        var clientWidth = clientRect.Right - clientRect.Left;
+        var clientHeight = clientRect.Bottom - clientRect.Top;
+        if (clientWidth > 0 && clientHeight > 0)
+            ClientSize = new Layout.UiSize(clientWidth / Scaling, clientHeight / Scaling);
 
         _presenter = new GdiPresenter(_handle);
-        _d2dPresenter = UseDirect2D ? Direct2DPresenter.TryCreate(_handle) : null;
-        UpdateScaling();
+        _d2dPresenter = _d2dEnabled && UseDirect2D ? Direct2DPresenter.TryCreate(_handle) : null;
         NativeMethods.ShowWindow(_handle, WindowStyles.SW_SHOW);
         return true;
     }
@@ -211,8 +217,8 @@ public sealed class Win32Window : IDisposable
                             // 界面在回调里会顺带记录本次实际重绘区域，供截屏与诊断
                             Paint?.Invoke(this, _frame);
 
-                            // 优先用 Direct2D 贴图，不可用或失败时退回 GDI；
-                            // PaintTile 非空表示界面只重绘了局部，按该区域回贴即可
+                            // 优先用 Direct2D 贴图，不可用或失败时退回 GDI：失败后必须立即用 GDI 画出本帧，
+                            // 只清空引用会让客户区停在未初始化的黑色，用户以为程序没渲染
                             var tile = PaintTile;
                             if (_d2dPresenter?.IsReady == true)
                             {
@@ -239,6 +245,20 @@ public sealed class Win32Window : IDisposable
                     {
                         NativeMethods.EndPaint(hWnd, ref ps);
                     }
+
+                    // 窗口显示后的第一次 WM_PAINT 里画布刚建立，GDI 位图贴到窗口表面可能被系统丢弃，
+                    // 表现为首帧全黑；补投递一次重绘，让第二帧必定落在窗口上
+                    if (_firstPaint)
+                    {
+                        _firstPaint = false;
+                        NativeMethods.ValidateRect(hWnd, IntPtr.Zero);
+                        NativeMethods.InvalidateRect(hWnd, IntPtr.Zero, false);
+                        return IntPtr.Zero;
+                    }
+
+                    // 帧已整块或局部贴出，客户区不再需要重画；不校验会一直保留脏标记，
+                    // 每次回到消息循环都再收到 WM_PAINT，满负荷空转
+                    NativeMethods.ValidateRect(hWnd, IntPtr.Zero);
                     return IntPtr.Zero;
                 }
             case WindowMessages.WM_DPICHANGED:

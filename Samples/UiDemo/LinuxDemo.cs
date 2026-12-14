@@ -25,6 +25,7 @@ internal static class LinuxDemo
         // 纯截图模式与无图形会话都走同一帧渲染，CI 据此校验"界面树 → 像素"
         if (once) return RenderFrame(showcase, size, theme, pngPath);
 
+        showcase.Scaling = 1;
         var server = DisplayServerProbe.Detect();
         Console.WriteLine($"display-server={server}");
         if (server == DisplayServer.Wayland && RunWayland(showcase, size, theme)) return 0;

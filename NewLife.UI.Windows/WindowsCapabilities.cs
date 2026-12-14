@@ -50,6 +50,14 @@ public sealed class WindowsCapabilities
                 var current = NativeMethods.GetThreadDpiAwarenessContext();
                 ok = NativeMethods.AreDpiAwarenessContextsEqual((IntPtr)(-3), current)
                     || NativeMethods.AreDpiAwarenessContextsEqual((IntPtr)(-4), current);
+
+                // 进程级已被清单定成系统感知时进程级设置会失败，但线程级仍可提升；
+                // D2D 呈现与窗口尺寸换算都依赖真实 DPI，系统感知下客户区会被系统位图缩放，必须按线程再设一次
+                if (!ok && NativeMethods.SetThreadDpiAwarenessContextEx(-4))
+                {
+                    current = NativeMethods.GetThreadDpiAwarenessContext();
+                    ok = NativeMethods.AreDpiAwarenessContextsEqual((IntPtr)(-4), current);
+                }
             }
             _dpiAware = ok ? 1 : 0;
             return ok;

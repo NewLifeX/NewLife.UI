@@ -44,14 +44,21 @@ internal static class WindowsDemo
         host.SetScaling(window.Scaling);
 
         window.ClientSizeChanged += (s, e) => host.Resize(e);
-        window.DpiChanged += (s, e) => host.SetScaling(window.Scaling);
+        // 换到不同 DPI 的显示器：重新设缩放并重排，状态栏同步显示当前缩放
+        window.DpiChanged += (s, e) =>
+        {
+            host.SetScaling(window.Scaling);
+            showcase.Scaling = window.Scaling;
+            host.RequestLayout();
+        };
+        showcase.Scaling = window.Scaling;
 
         // 窗口只提供画布：每次重绘都在 Paint 回调里让宿主驱动一次布局与合成，再把帧贴回去。
         // 界面自行铺满整窗，所以只需把帧交给呈现器，不需要在回调里再画
         window.Paint += (s, frame) =>
         {
             // 先合成，再按本次是否为局部重绘决定回贴范围：布局变化、圆角阴影外扩都整帧回贴
-            host.Update();
+            host.Update(frame);
             if (!host.DirtyUnsafe && !host.DirtyRegion.IsEmpty)
             {
                 var left = (Int32)Math.Floor(host.DirtyRegion.X * host.Scaling);

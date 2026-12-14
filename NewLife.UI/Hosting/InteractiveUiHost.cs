@@ -79,18 +79,21 @@ public sealed class InteractiveUiHost : IDisposable
 
     /// <summary>执行布局（如有需要）并刷新一帧像素。
     /// 返回的帧尺寸为逻辑尺寸乘缩放；控件在布局/绘制期间没有发出失效请求时仍会返回帧，
-    /// 调用方按 <see cref="DirtyRegion"/> 决定是整帧贴出还是只刷新局部</summary>
+    /// 调用方按 <see cref="DirtyRegion"/> 决定是整帧贴出还是只刷新局部。
+    /// 传入 <paramref name="frame"/> 时直接绘制到该帧，保证窗口与宿主共用同一块像素，
+    /// 否则窗口手里那份将永远是没有绘制过的空帧</summary>
+    /// <param name="frame">调用方持有的目标帧，尺寸不符时会被替换；传 null 使用宿主内部帧</param>
     /// <returns>当前帧；尺寸非法或没有界面时为 null</returns>
-    public ImageFrame? Update()
+    public ImageFrame? Update(ImageFrame? frame = null)
     {
         if (_host.ClientSize.Width <= 0 || _host.ClientSize.Height <= 0) return null;
 
         var width = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Width * _scaling));
         var height = Math.Max(1, (Int32)Math.Round(_host.ClientSize.Height * _scaling));
-        var rebuilt = _frame == null || _frame.Width != width || _frame.Height != height;
+        var rebuilt = _frame == null || _frame.Width != width || _frame.Height != height || (frame != null && _frame != frame);
         if (rebuilt)
         {
-            _frame = ImageFrame.Create(width, height, PixelFormat.Bgra32);
+            _frame = frame != null && frame.Width == width && frame.Height == height ? frame : ImageFrame.Create(width, height, PixelFormat.Bgra32);
 
             // 新帧没有任何上一帧内容，必须按整窗重绘，否则只有脏区被画到，其余区域留下空白
             _host.RequestRender(_host.Root, UiRect.Empty);

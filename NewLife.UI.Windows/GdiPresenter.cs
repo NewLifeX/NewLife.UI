@@ -70,8 +70,9 @@ public sealed class GdiPresenter : IDisposable
             var dest = (Byte*)_bits;
             for (var y = y0; y < y1; y++)
             {
-                var src = source + y * stride + x0 * 4;
-                var dst = dest + y * _bitmapStride + x0 * 4;
+                // 行偏移必须按 64 位算：大尺寸帧下 y * stride 超过 Int32 会回绕到窗口开头，整帧看起来全黑
+                var src = source + (Int64)y * stride + x0 * 4;
+                var dst = dest + (Int64)y * _bitmapStride + x0 * 4;
                 if (direct)
                 {
                     Buffer.MemoryCopy(src, dst, _bitmapStride, bytes);
@@ -93,6 +94,7 @@ public sealed class GdiPresenter : IDisposable
         var height = Math.Min(rect.Height, y1) - y0;
         if (width <= 0 || height <= 0) return;
 
+        // 先确认内存位图里确实有内容，再确认目标 DC 能否读到，便于区分"没画"和"没贴"
         NativeMethods.BitBlt(targetDc, x0, y0, width, height, _hdc, x0, y0, NativeMethods.SRCCOPY);
     }
 

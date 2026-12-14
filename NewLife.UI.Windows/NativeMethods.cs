@@ -245,11 +245,37 @@ public static class NativeMethods
     [DllImport("user32.dll")]
     public static extern Boolean EndPaint(IntPtr hWnd, ref PAINTSTRUCT lpPaint);
 
+    /// <summary>把矩形标记为有效，清除残留的绘制区域</summary>
+    /// <param name="hWnd">窗口句柄</param>
+    /// <param name="lpRect">矩形，传 IntPtr.Zero 表示整个客户区</param>
+    /// <returns>成功为真</returns>
+    [DllImport("user32.dll")]
+    public static extern Boolean ValidateRect(IntPtr hWnd, IntPtr lpRect);
+
     /// <summary>以设备独立像素设置 DPI 感知，失败回退系统 DPI 感知</summary>
     /// <param name="value">DPI 感知上下文</param>
     /// <returns>成功为真</returns>
     [DllImport("user32.dll", SetLastError = true)]
     public static extern Boolean SetProcessDpiAwarenessContext(IntPtr value);
+
+    /// <summary>按线程设置 DPI 感知上下文</summary>
+    /// <param name="value">DPI 感知上下文</param>
+    /// <returns>原来的上下文</returns>
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);
+
+    /// <summary>按线程设置 DPI 感知上下文（供宿主切换到 Per-Monitor V2）</summary>
+    /// <param name="value">-4 表示 Per-Monitor V2</param>
+    /// <returns>成功为真</returns>
+    public static Boolean SetThreadDpiAwarenessContextEx(Int32 value) => SetThreadDpiAwarenessContext((IntPtr)value) != IntPtr.Zero;
+
+    /// <summary>读取设备上下文上的像素颜色</summary>
+    /// <param name="hdc">设备上下文</param>
+    /// <param name="x">横坐标</param>
+    /// <param name="y">纵坐标</param>
+    /// <returns>COLORREF</returns>
+    [DllImport("gdi32.dll")]
+    public static extern UInt32 GetPixel(IntPtr hdc, Int32 x, Int32 y);
 
     /// <summary>取窗口 DPI</summary>
     /// <param name="hWnd">窗口句柄</param>
