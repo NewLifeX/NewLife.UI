@@ -1,7 +1,7 @@
 name: publish-beta
 
 # master 主包变更后自动发布预发布版本到 GitHub Packages 与 NuGet.org。
-# 版本后缀带时间戳，便于并行验证多个提交。
+# 版本后缀带时间戳，便于并行验证多个提交。版本必须符合 NuGet 的 SemVer 预发布格式，例如 1.0.2026.1214-beta.1805。
 on:
   push:
     branches: [ master ]
@@ -40,23 +40,37 @@ jobs:
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
-        $suffix = (Get-Date).ToUniversalTime().AddHours(8).ToString('yyyy.MMdd-HHmm') + '-beta'
+        # 预发布号必须符合 NuGet 的 SemVer 格式，例如 1.0.2026.1214-beta.1805。
+        $now = (Get-Date).ToUniversalTime().AddHours(8)
+        $date = $now.ToString('yyyy.MMdd')
+        $hhmm = $now.ToString('HHmm')
+        $suffix = "beta.$hhmm"
         $out = Join-Path $env:GITHUB_WORKSPACE 'out'
         New-Item -ItemType Directory -Force -Path $out | Out-Null
         foreach ($project in @('NewLife.UI/NewLife.UI.csproj', 'NewLife.UI.Windows/NewLife.UI.Windows.csproj', 'NewLife.UI.Linux/NewLife.UI.Linux.csproj')) {
-          dotnet pack $project --no-restore --version-suffix $suffix -c Release -o $out --nologo
+          $projectPrefix = (Select-String -Path $project -Pattern '<VersionPrefix>([^<]+)</VersionPrefix>' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $packageVersion = "$projectPrefix.$date-$suffix"
+          dotnet pack $project --no-restore -c Release -o $out --nologo -p:VersionSuffix=$suffix -p:Version=$packageVersion
           if ($LASTEXITCODE -ne 0) { throw "dotnet pack $project exited with $LASTEXITCODE" }
         }
         $expected = @('NewLife.UI', 'NewLife.UI.Windows', 'NewLife.UI.Linux')
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         foreach ($name in $expected) {
-          $file = Get-ChildItem -LiteralPath $out -Filter "$name.*.nupkg" -File | Select-Object -First 1
+          $file = Get-ChildItem -LiteralPath $out -Filter "$name.*-beta.*.nupkg" -File | Select-Object -First 1
           if (-not $file) { throw "缺少预发布包：$name" }
           $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
           try {
             $entries = @($zip.Entries | ForEach-Object { $_.FullName })
             if ($entries -notcontains 'README.nuget.md') { throw "$($file.Name) 缺少 README.nuget.md" }
             if (-not ($entries -match '^lib/')) { throw "$($file.Name) 没有编译产物" }
+            $nuspec = $zip.GetEntry("$name.nuspec")
+            if (-not $nuspec) { throw "$($file.Name) 缺少 $name.nuspec" }
+            $reader = [IO.StreamReader]::new($nuspec.Open())
+            try { $manifest = [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
+            $actual = $manifest.package.metadata.version
+            $expectedPattern = '^\d+\.\d+\.\d{4}\.\d{4}-beta\.\d{4}$'
+            if ($actual -notmatch $expectedPattern) { throw "$($file.Name) 版本 $actual 不符合 SemVer 预发布格式 $expectedPattern" }
+            if (-not $file.Name.StartsWith("$name.$actual", [StringComparison]::Ordinal)) { throw "$($file.Name) 文件名与包内版本 $actual 不一致" }
           } finally { $zip.Dispose() }
         }
     - name: NuGet login (OIDC)
