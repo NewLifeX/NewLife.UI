@@ -1,3 +1,4 @@
+﻿using NewLife.Log;
 using NewLife.UI.Layout;
 #if WINDOWS
 using NewLife.UI.Windows;
@@ -25,6 +26,8 @@ public static class Program
 #if WINDOWS
         WindowsCapabilities.EnsureDpiAwareness();
 #endif
+
+        XTrace.UseConsole();
 
         var once = args.Contains("--once", StringComparer.OrdinalIgnoreCase);
 

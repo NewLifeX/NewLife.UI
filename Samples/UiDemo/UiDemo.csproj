@@ -4,7 +4,8 @@
     <!-- 统一跨平台样例：打开真实窗口展示同一棵界面树；无头模式（once/png 参数）供 CI 校验 -->
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <OutputType>Exe</OutputType>
+    <!-- WinExe：Windows 目标直接进窗口子系统，不再附带控制台黑框；其他平台 WinExe 等价于 Exe -->
+    <OutputType>WinExe</OutputType>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <!-- Windows 目标只在 Windows 上构建：它引用 Windows 桌面后端，Linux runner 上没有该程序集 -->
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(TargetFrameworks);net10.0-windows</TargetFrameworks>
