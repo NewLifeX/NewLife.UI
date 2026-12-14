@@ -31,10 +31,18 @@ public sealed record UiTheme
     public ImageColor Border { get; set; } = ImageColor.FromRgb(0xD9, 0xD9, 0xD9);
 
     /// <summary>控件默认圆角半径，单位逻辑像素</summary>
-    public Double CornerRadius { get; set; } = 4;
+    public Double CornerRadius { get; set; } = 8;
 
     /// <summary>默认字号，单位逻辑像素</summary>
     public Double FontSize { get; set; } = 14;
+
+    /// <summary>字号缩放倍率，用于按显示器 DPI 或用户偏好整体放大/缩小文字；1 表示不缩放</summary>
+    public Double FontScale { get; set; } = 1;
+
+    /// <summary>按倍率换算后的字号，供绘制时直接使用</summary>
+    /// <param name="size">设计稿字号，逻辑像素</param>
+    /// <returns>缩放后的字号</returns>
+    public Double ScaleFont(Double size) => FontScale <= 0 || Math.Abs(FontScale - 1) < 0.0001 ? size : size * FontScale;
 
     /// <summary>默认字体集合，为空时回退到系统字体探测</summary>
     public RenderFontCollection? Fonts { get; set; }
@@ -51,8 +59,15 @@ public sealed record UiTheme
         Surface = ImageColor.FromRgb(0x2D, 0x2D, 0x2D),
         Foreground = ImageColor.FromRgb(0xF0, 0xF0, 0xF0),
         MutedForeground = ImageColor.FromRgb(0xA0, 0xA0, 0xA0),
-        Accent = ImageColor.FromRgb(0x2B, 0x88, 0xD8),
+        Accent = ImageColor.FromRgb(0x4C, 0xC2, 0xFF),
+        AccentForeground = ImageColor.FromRgb(0x00, 0x24, 0x3D),
         Border = ImageColor.FromRgb(0x3D, 0x3D, 0x3D),
         Hover = ImageColor.FromRgb(0x3A, 0x3A, 0x3A),
+        CornerRadius = 8,
     };
+
+    /// <summary>按倍率复制主题：字号整体缩放，其余配色与字体保持不变</summary>
+    /// <param name="scale">字号倍率</param>
+    /// <returns>新的主题实例</returns>
+    public UiTheme WithFontScale(Double scale) => this with { FontScale = scale };
 }

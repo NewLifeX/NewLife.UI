@@ -77,6 +77,10 @@ public sealed class UiCompositor
         var x = offsetX + element.Bounds.X;
         var y = offsetY + element.Bounds.Y;
 
+        // 折叠元素（Visibility=Collapsed）不占位也不绘制，但默认 Visibility=Visible 之外还有 Hidden：
+        // 这里只跳过完全不可见的子树，避免把空格子当黑块画出来
+        if (element.Bounds.Width <= 0 || element.Bounds.Height <= 0) return;
+
         // 元素级不透明度沿子树累积，最终写进每条绘制指令的 RenderPaint
         var saved = _opacity;
         _opacity = saved * Math.Clamp(element.Opacity, 0, 1);
@@ -174,13 +178,14 @@ public sealed class UiCompositor
 
         if (control.BorderBrush != null && control.BorderThickness > 0)
         {
-            var paint = CreatePaint(control.BorderBrush.Value);
-            _canvas.DrawRect(
-                (Single)(x * _scaling),
-                (Single)(y * _scaling),
-                (Single)(width * _scaling),
-                (Single)(height * _scaling),
-                paint);
+            // 边框按矩形逐边描线，线宽取 BorderThickness；直接 DrawRect 会用画笔默认样式只填不描
+            var t = Math.Max(1, control.BorderThickness);
+            var right = x + width - t;
+            var bottom = y + height - t;
+            DrawSurface(x, y, width, t, control.BorderBrush.Value);
+            DrawSurface(x, bottom, width, t, control.BorderBrush.Value);
+            DrawSurface(x, y + t, t, Math.Max(0, height - t * 2), control.BorderBrush.Value);
+            DrawSurface(right, y + t, t, Math.Max(0, height - t * 2), control.BorderBrush.Value);
         }
     }
 
@@ -197,7 +202,8 @@ public sealed class UiCompositor
         if (label.Background != null) DrawRoundedSurface(x, y, label.Bounds.Width, label.Bounds.Height, label.CornerRadius, label.Background.Value);
 
         var paint = CreatePaint(label.Foreground ?? _theme.Foreground);
-        DrawText(label.Text, x, y + (label.Bounds.Height - label.FontSize) / 2, label.FontSize, paint);
+        var fontSize = _theme.ScaleFont(label.FontSize);
+        DrawText(label.Text, x, y + (label.Bounds.Height - fontSize) / 2, fontSize, paint);
     }
 
     private void DrawButton(Button button, Double x, Double y)
@@ -206,8 +212,9 @@ public sealed class UiCompositor
         DrawRoundedSurface(x, y, button.Bounds.Width, button.Bounds.Height, button.CornerRadius, background);
 
         var paint = CreatePaint(foreground);
-        var textWidth = EstimateWidth(button.Content, 14);
-        DrawText(button.Content, x + (button.Bounds.Width - textWidth) / 2, y + (button.Bounds.Height - 14) / 2, 14, paint);
+        var fontSize = _theme.ScaleFont(button.FontSize);
+        var textWidth = EstimateWidth(button.Content, fontSize);
+        DrawText(button.Content, x + (button.Bounds.Width - textWidth) / 2, y + (button.Bounds.Height - fontSize) / 2, fontSize, paint);
     }
 
     /// <summary>按可视状态挑按钮配色：禁用优先，其次按下、悬停，最后回到常规</summary>
@@ -228,18 +235,19 @@ public sealed class UiCompositor
         var bounds = textBox.Bounds;
         DrawRoundedSurface(x, y, bounds.Width, bounds.Height, textBox.CornerRadius, _theme.Surface);
 
-        var borderPaint = CreatePaint(textBox.IsFocused ? _theme.Accent : _theme.Border);
-        _canvas.DrawRect(
-            (Single)(x * _scaling),
-            (Single)(y * _scaling),
-            (Single)(bounds.Width * _scaling),
-            (Single)(bounds.Height * _scaling),
-            borderPaint);
+        var borderColor = textBox.IsFocused ? _theme.Accent : _theme.Border;
+        // 文本框边框同样不能用 DrawRect（默认画笔是填充式），改为四条细边描线
+        var t = 1d;
+        DrawSurface(x, y, bounds.Width, t, borderColor);
+        DrawSurface(x, y + bounds.Height - t, bounds.Width, t, borderColor);
+        DrawSurface(x, y + t, t, Math.Max(0, bounds.Height - t * 2), borderColor);
+        DrawSurface(x + bounds.Width - t, y + t, t, Math.Max(0, bounds.Height - t * 2), borderColor);
 
         var text = textBox.Text;
+        var textSize = _theme.ScaleFont(textBox.FontSize);
         if (text.IsNullOrEmpty() && !textBox.Placeholder.IsNullOrEmpty())
         {
-            DrawText(textBox.Placeholder, x + textBox.InnerPadding, y + (bounds.Height - textBox.FontSize) / 2, textBox.FontSize,
+            DrawText(textBox.Placeholder, x + textBox.InnerPadding, y + (bounds.Height - textSize) / 2, textSize,
                 CreatePaint(_theme.MutedForeground));
         }
         else
@@ -254,7 +262,7 @@ public sealed class UiCompositor
                 DrawSurface(offsetX + left, y + 6, width, bounds.Height - 12, _theme.Accent);
             }
 
-            DrawText(text, offsetX, y + (bounds.Height - textBox.FontSize) / 2, textBox.FontSize,
+            DrawText(text, offsetX, y + (bounds.Height - textSize) / 2, textSize,
                 CreatePaint(_theme.Foreground));
 
             if (textBox.IsFocused)
@@ -270,9 +278,9 @@ public sealed class UiCompositor
         if (item.IsSelected) DrawSurface(x, y, item.Bounds.Width, item.Bounds.Height, _theme.Accent);
         else if (item.IsPointerOver) DrawSurface(x, y, item.Bounds.Width, item.Bounds.Height, _theme.Hover);
 
-        // 项高 28、字号 14 时上下各留 7 像素，与默认行高对齐
         var paint = CreatePaint(item.IsSelected ? _theme.AccentForeground : _theme.Foreground);
-        DrawText(item.Text, x + 8, y + (item.Bounds.Height - 14) / 2, 14, paint);
+        var itemSize = _theme.ScaleFont(item.FontSize);
+        DrawText(item.Text, x + item.LeftPadding, y + (item.Bounds.Height - itemSize) / 2, itemSize, paint);
     }
 
     /// <summary>绘制对话框：外框、标题栏与标题文字，内容由子元素自行绘制</summary>    /// <param name="dialog">对话框</param>
@@ -302,29 +310,42 @@ public sealed class UiCompositor
             (Single)(width * _scaling),
             (Single)(height * _scaling),
             paint);
+
+        // 调试开关：设置 NLUI_DEBUG_RECTS=1 时给每次画面填充描一圈品红，用于定位覆盖顺序问题
+        if (_debugRects)
+        {
+            var debug = new RenderPaint { Color = ImageColor.FromRgb(0xFF, 0x00, 0xFF), Opacity = 0.35f };
+            _canvas.DrawRect((Single)(x * _scaling), (Single)(y * _scaling), (Single)(width * _scaling), (Single)(height * _scaling), debug);
+        }
     }
+
+    private static readonly Boolean _debugRects = Environment.GetEnvironmentVariable("NLUI_DEBUG_RECTS") == "1";
 
     /// <summary>绘制圆角矩形面；半径小于 1 时退化为直角矩形，省掉四处圆弧的绘制</summary>
     private void DrawRoundedSurface(Double x, Double y, Double width, Double height, Double radius, ImageColor color)
     {
+        // 圆角超出一半高宽时限制到一半，否则中间的十字矩形宽度为负，整块面会被画成空白
+        if (radius > 0) radius = Math.Min(radius, Math.Min(width, height) / 2);
+        if (color.A == 0) return;
         if (radius < 1 || width <= radius * 2 || height <= radius * 2)
         {
             DrawSurface(x, y, width, height, color);
             return;
         }
 
-        var paint = CreatePaint(color);
         var r = radius;
-        // 中间横向与纵向两条矩形拼出十字，四角再补四个四分之一圆
-        DrawSurface(x + r, y, width - r * 2, height, color);
-        DrawSurface(x, y + r, r, height - r * 2, color);
-        DrawSurface(x + width - r, y + r, r, height - r * 2, color);
 
+        // 先用整块矩形打底，圆角只影响四个角的外形：
+        // 之前只拼中间十字，半径较大时十字宽度被压成负数，整块面就成了空白
+        DrawSurface(x, y, width, height, color);
+
+        var paint = CreatePaint(color);
         var d = (Single)((r - 0.5) * _scaling * 2);
-        _canvas.FillOval((Single)((x + r) * _scaling), (Single)((y + r) * _scaling), d / 2, d / 2, paint);
-        _canvas.FillOval((Single)((x + width - r) * _scaling), (Single)((y + r) * _scaling), d / 2, d / 2, paint);
-        _canvas.FillOval((Single)((x + r) * _scaling), (Single)((y + height - r) * _scaling), d / 2, d / 2, paint);
-        _canvas.FillOval((Single)((x + width - r) * _scaling), (Single)((y + height - r) * _scaling), d / 2, d / 2, paint);
+        var radiusX = d / 2;
+        _canvas.FillOval((Single)((x + r) * _scaling), (Single)((y + r) * _scaling), radiusX, radiusX, paint);
+        _canvas.FillOval((Single)((x + width - r) * _scaling), (Single)((y + r) * _scaling), radiusX, radiusX, paint);
+        _canvas.FillOval((Single)((x + r) * _scaling), (Single)((y + height - r) * _scaling), radiusX, radiusX, paint);
+        _canvas.FillOval((Single)((x + width - r) * _scaling), (Single)((y + height - r) * _scaling), radiusX, radiusX, paint);
     }
 
     /// <summary>按比例压暗颜色，用于悬停态等细微反馈</summary>

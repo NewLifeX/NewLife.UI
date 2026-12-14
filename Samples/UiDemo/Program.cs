@@ -10,10 +10,10 @@ namespace NewLife.UI.Samples;
 public static class Program
 {
     /// <summary>缺省客户区宽度，逻辑像素</summary>
-    public const Int32 Width = 560;
+    public const Int32 Width = 760;
 
     /// <summary>缺省客户区高度，逻辑像素</summary>
-    public const Int32 Height = 620;
+    public const Int32 Height = 780;
 
     /// <summary>入口</summary>
     /// <param name="args">命令行参数：--once 渲染一帧后退出；--png {路径} 保存截图；--dark 以深色主题启动；--gdi 在 Windows 上用软件呈现；--xaml 用 XAML 声明式界面替换手写界面树</param>

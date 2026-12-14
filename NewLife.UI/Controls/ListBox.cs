@@ -8,6 +8,15 @@ public class ListBoxItem : Control
     /// <summary>显示文本</summary>
     public String Text { get; set; } = "";
 
+    /// <summary>文字字号，逻辑像素</summary>
+    public Double FontSize { get; set; } = 14;
+
+    /// <summary>文字左边距，逻辑像素</summary>
+    public Double LeftPadding { get; set; } = 8;
+
+    /// <summary>列表项高度，逻辑像素</summary>
+    public Double MinHeight { get; set; } = 28;
+
     /// <summary>是否被选中</summary>
     public Boolean IsSelected
     {
@@ -36,12 +45,13 @@ public class ListBoxItem : Control
     /// <param name="available">可用尺寸</param>
     /// <returns>内容尺寸</returns>
     protected override Layout.UiSize MeasureCore(Layout.UiSize available) =>
-        new(available.IsWidthInfinite ? 0 : available.Width, 28);
+        new(available.IsWidthInfinite ? 0 : available.Width, MinHeight);
 }
 
 /// <summary>列表，子项按排列方向依次排布；点击某项即选中，方向键移动选中项</summary>
 public class ListBox : Control, Input.IInputAware
 {
+    /// <summary>列表项高度，与 <see cref="ListBoxItem.MinHeight"/> 保持一致</summary>
     private const Double ItemHeight = 28;
 
     /// <summary>实例化列表，默认挂接指针与键盘处理；列表本身参与焦点导航</summary>
@@ -55,6 +65,9 @@ public class ListBox : Control, Input.IInputAware
 
     /// <summary>排列方向，默认纵向</summary>
     public Layout.UiOrientation Orientation { get; set; } = Layout.UiOrientation.Vertical;
+
+    /// <summary>列表自身高度，逻辑像素；为 0 时按内容或父级可用空间计算</summary>
+    public Double MinHeight { get; set; }
 
     /// <summary>是否启用虚拟化：只对可见窗口内的子项测量与排布，其余子项跳过</summary>
     public Boolean IsVirtualized { get; set; }
@@ -184,7 +197,7 @@ public class ListBox : Control, Input.IInputAware
 
         return horizontal
             ? new Layout.UiSize(sum, available.IsHeightInfinite ? ItemHeight : available.Height)
-            : new Layout.UiSize(available.IsWidthInfinite ? 0 : available.Width, sum);
+            : new Layout.UiSize(available.IsWidthInfinite ? 0 : available.Width, MinHeight > 0 ? Math.Max(MinHeight, sum) : sum);
     }
 
     /// <summary>按排列方向依次排布子项；虚拟化时只排布可见窗口内的子项，其余折叠为零矩形</summary>
