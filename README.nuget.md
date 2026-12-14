@@ -48,6 +48,8 @@ File.WriteAllBytes("ui.png", png);
 
 Targets `net8.0` and `net10.0`. Platform packages are named after the operating system, not the window protocol.
 
+`Samples/UiDemo` is the cross-platform showcase: it opens a real window on Windows and Linux (Mac Catalyst for macOS) and renders the same element tree with the same look everywhere. Pass `--once --png out.png` to render one frame headlessly for CI.
+
 ## Packages
 
 | Package | Role |

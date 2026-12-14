@@ -128,7 +128,10 @@ foreach ($project in $projects) {
                 $include = [String]$node.Include
                 if ((Split-Path -Leaf ($include -replace '\\', '/')) -cne $readmeName) { continue }
 
-                $full = Join-Path $project.DirectoryName ($include -replace '\\', '/')
+                # MSBuild 属性允许出现在 Include 中（例如跨目录引用仓库根 README），先按工程展开再核对实际文件。
+                $expanded = $include -replace '\$\(MSBuildThisFileDirectory\)', (($project.DirectoryName -replace '\\', '/') + '/') -replace '\\', '/'
+                if ($expanded -match '[$%\[]' -or [IO.Path]::IsPathRooted($expanded) -eq $false) { continue }
+                $full = [IO.Path]::GetFullPath($expanded)
                 if (Test-ExactPath $full) { $found = $true; break }
             }
             if ($found) { break }
