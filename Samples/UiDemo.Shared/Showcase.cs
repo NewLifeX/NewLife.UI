@@ -1,5 +1,6 @@
 using NewLife.Imaging.Drawing;
 using NewLife.UI.Controls;
+using NewLife.UI.Input;
 using NewLife.UI.Layout;
 using NewLife.UI.Rendering;
 
@@ -283,6 +284,16 @@ public sealed class Showcase
         _scrollThumbs.Add(thumb);
         _scrollArrows.Add(upArrow);
         _scrollArrows.Add(downArrow);
+        _contentPanel = content;
+        _scrollThumb = thumb;
+        _scrollThumbGap = topGap;
+        _scrollViewport = viewport;
+        content.InputHandlers.Add((_, e) =>
+        {
+            if (e.Type != UiInputEventType.Wheel) return;
+            ScrollBy(e.Delta);
+            e.Handled = true;
+        });
         viewport.Children.Add(rail);
         viewport.Children.Add(content);
         return viewport;
@@ -513,6 +524,27 @@ public sealed class Showcase
         if (StatusScaling != null) StatusScaling.Text = $"缩放 {Scaling * 100:F0}%";
     }
 
+    /// <summary>按滚轮增量滚动正文视口；正数向下，自动夹在可视内容范围内并同步滚动条滑块位置</summary>
+    /// <param name="delta">滚轮增量（114 约等于一格），单位逻辑像素的倍数</param>
+    public void ScrollBy(Double delta)
+    {
+        if (_contentPanel == null) return;
+        var viewportHeight = _scrollViewport?.Bounds.Height ?? 0;
+        if (viewportHeight <= 1) viewportHeight = 574;
+        var contentHeight = _contentPanel.DesiredSize.Height;
+        var max = Math.Max(0, contentHeight - viewportHeight);
+        var next = Math.Clamp(_contentPanel.ScrollOffset + delta * 48, 0, max);
+        if (Math.Abs(next - _contentPanel.ScrollOffset) < 0.01) return;
+
+        _contentPanel.ScrollOffset = next;
+        if (_scrollThumbGap != null)
+        {
+            var ratio = max > 0 ? next / max : 0;
+            _scrollThumbGap.Height = 12 + ratio * 133;
+            _scrollThumbGap.Invalidate(NewLife.UI.UiInvalidation.Measure | NewLife.UI.UiInvalidation.Render);
+        }
+    }
+
     /// <summary>把主题色回填到界面树：控件不直接持有主题，换肤后必须逐项同步</summary>
     /// <param name="theme">目标主题</param>
     private void ApplyTheme(UiTheme theme)
@@ -590,4 +622,8 @@ public sealed class Showcase
     private readonly List<StackPanel> _scrollRails = [];
     private readonly List<Label> _scrollThumbs = [];
     private readonly List<Label> _scrollArrows = [];
+    private StackPanel? _contentPanel;
+    private Label? _scrollThumb;
+    private Label? _scrollThumbGap;
+    private DockPanel? _scrollViewport;
 }

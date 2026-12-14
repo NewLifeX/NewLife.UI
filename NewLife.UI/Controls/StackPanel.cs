@@ -9,6 +9,19 @@ public class StackPanel : Panel
     /// <summary>子元素之间的间距，单位逻辑像素</summary>
     public Double Spacing { get; set; }
 
+    /// <summary>纵向滚动偏移，单位逻辑像素；用于内容区滚轮滚动，子元素整体上移该距离</summary>
+    public Double ScrollOffset
+    {
+        get => _scrollOffset;
+        set
+        {
+            if (Math.Abs(_scrollOffset - value) < 0.01) return;
+            _scrollOffset = value;
+            Invalidate(UiInvalidation.Measure | UiInvalidation.Render);
+        }
+    }
+    private Double _scrollOffset;
+
     /// <summary>按排列方向累加子元素尺寸</summary>
     /// <param name="available">可用尺寸</param>
     /// <returns>内容尺寸</returns>
@@ -72,7 +85,7 @@ public class StackPanel : Panel
 
         // 进来的 rect 是窗口绝对坐标，子元素的 Bounds 相对父级，减去本元素的绝对原点做平移
         var baseX = rect.X - LayoutSlot.X;
-        var baseY = rect.Y - LayoutSlot.Y;
+        var baseY = rect.Y - LayoutSlot.Y - (horizontal ? 0 : ScrollOffset);
 
         // 先把本轮测量的期望尺寸缓存下来：Arrange 内部会重新测量子元素并覆盖 DesiredSize
         var sizes = new List<(Control Control, Double Size)>(Children.Count);

@@ -405,6 +405,26 @@ public class UiFluentTests
     }
 
     [Fact]
+    [DisplayName("纵向堆叠 ScrollOffset 使子元素整体上移，可滚动正文")]
+    public void StackPanel_VerticalScrollOffset_ShiftsChildrenUp()
+    {
+        var panel = new StackPanel { Width = 100, Height = 80 };
+        var first = new Label { Text = "一", Height = 50 };
+        var second = new Label { Text = "二", Height = 50 };
+        panel.Children.Add(first);
+        panel.Children.Add(second);
+        panel.Measure(new UiSize(100, Double.PositiveInfinity));
+        panel.Arrange(new UiRect(0, 0, 100, 80));
+        Assert.Equal(0, first.Bounds.Y);
+
+        panel.ScrollOffset = 20;
+        panel.Measure(new UiSize(100, Double.PositiveInfinity));
+        panel.Arrange(new UiRect(0, 0, 100, 80));
+        Assert.Equal(-20, first.Bounds.Y);
+        Assert.Equal(30, second.Bounds.Y);
+    }
+
+    [Fact]
     [DisplayName("TTC 字体集合优先使用微软雅黑 UI 面")]
     public void FontProbe_PrefersYaHeiUiFace()
     {
