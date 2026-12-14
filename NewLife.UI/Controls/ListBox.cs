@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using NewLife.Imaging.Drawing;
 
 namespace NewLife.UI.Controls;
 
@@ -13,6 +13,9 @@ public class ListBoxItem : Control
 
     /// <summary>文字左边距，逻辑像素</summary>
     public Double LeftPadding { get; set; } = 8;
+
+    /// <summary>右侧状态文字，如"就绪""已选中"；为空时不显示</summary>
+    public String Status { get; set; } = "";
 
     /// <summary>列表项高度，逻辑像素</summary>
     public Double MinHeight { get; set; } = 28;
@@ -51,8 +54,6 @@ public class ListBoxItem : Control
 /// <summary>列表，子项按排列方向依次排布；点击某项即选中，方向键移动选中项</summary>
 public class ListBox : Control, Input.IInputAware
 {
-    /// <summary>列表项高度，与 <see cref="ListBoxItem.MinHeight"/> 保持一致</summary>
-    private const Double ItemHeight = 28;
 
     /// <summary>实例化列表，默认挂接指针与键盘处理；列表本身参与焦点导航</summary>
     public ListBox()
@@ -71,6 +72,9 @@ public class ListBox : Control, Input.IInputAware
 
     /// <summary>是否启用虚拟化：只对可见窗口内的子项测量与排布，其余子项跳过</summary>
     public Boolean IsVirtualized { get; set; }
+
+    /// <summary>项高度，逻辑像素；与子项 <see cref="ListBoxItem.MinHeight"/> 对齐，按索引计算位置依赖它</summary>
+    public Double ItemHeight { get; set; } = 28;
 
     /// <summary>虚拟化时的滚动偏移，单位逻辑像素；为 0 表示从第一项开始</summary>
     public Double ScrollOffset
@@ -100,6 +104,9 @@ public class ListBox : Control, Input.IInputAware
 
     /// <summary>当前可见视口在主轴上的长度</summary>
     public Double ViewportExtent => Orientation == Layout.UiOrientation.Horizontal ? Bounds.Width : Bounds.Height;
+
+    /// <summary>项间分隔线颜色；为空时不画分隔线</summary>
+    public ImageColor? SeparatorBrush { get; set; }
 
     /// <summary>滚动到指定子项，使其进入可见窗口</summary>
     /// <param name="index">子项索引</param>

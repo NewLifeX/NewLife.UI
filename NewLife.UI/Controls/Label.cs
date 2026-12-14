@@ -27,6 +27,9 @@ public class Label : Control
         var width = 0d;
         foreach (var c in Text) width += c > 0x2E80 ? size : size * 0.5;
 
+        // 粗体字形的步进略宽（合成加粗按描边外扩），按 4% 预留以免文字被裁掉
+        if (IsBold) width *= 1.04;
+
         // 自绘背景时补上左右留白，避免文字贴着边框
         if (Background != null) width += Padding.Horizontal > 0 ? Padding.Horizontal : size;
 

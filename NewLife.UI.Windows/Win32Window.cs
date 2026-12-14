@@ -66,6 +66,12 @@ public sealed class Win32Window : IDisposable
     /// <summary>当前客户区逻辑尺寸</summary>
     public Layout.UiSize ClientSize { get; private set; }
 
+    /// <summary>客户区最小逻辑宽度，0 表示不限</summary>
+    public Int32 MinWidth { get; set; }
+
+    /// <summary>客户区最小逻辑高度，0 表示不限</summary>
+    public Int32 MinHeight { get; set; }
+
     /// <summary>实例化窗口</summary>
     /// <param name="title">窗口标题</param>
     /// <param name="width">客户区宽度，逻辑像素</param>
@@ -188,6 +194,26 @@ public sealed class Win32Window : IDisposable
         }
     }
 
+    /// <summary>按当前 DPI 与窗口边框把最小客户区尺寸换算成最小外形尺寸</summary>
+    /// <param name="hWnd">窗口句柄</param>
+    /// <param name="info">系统传入的尺寸限制结构，就地修改</param>
+    private void FillMinTrackSize(IntPtr hWnd, ref MINMAXINFO info)
+    {
+        if (MinWidth <= 0 && MinHeight <= 0) return;
+
+        // 用客户区与外形矩形的差值求边框厚度：不同主题、不同 DPI 下边框宽度不同，不能写死
+        NativeMethods.GetWindowRect(hWnd, out var windowRect);
+        NativeMethods.GetClientRect(hWnd, out var clientRect);
+        var borderWidth = windowRect.Width - clientRect.Width;
+        var borderHeight = windowRect.Height - clientRect.Height;
+        if (borderWidth < 0 || borderHeight < 0) return;
+
+        var dpi = Dpi;
+        var scale = dpi <= 0 ? 1d : dpi / 96d;
+        if (MinWidth > 0) info.ptMinTrackSize.X = (Int32)Math.Ceiling(MinWidth * scale) + borderWidth;
+        if (MinHeight > 0) info.ptMinTrackSize.Y = (Int32)Math.Ceiling(MinHeight * scale) + borderHeight;
+    }
+
     private IntPtr WndProc(IntPtr hWnd, Int32 msg, IntPtr wParam, IntPtr lParam)
     {
         switch (msg)
@@ -270,6 +296,18 @@ public sealed class Win32Window : IDisposable
                 Resize((Int32)ClientSize.Width, (Int32)ClientSize.Height);
                 Invalidate();
                 return IntPtr.Zero;
+            case WindowMessages.WM_GETMINMAXINFO:
+                {
+                    // 系统查询窗口的最小/最大尺寸时填充最小跟踪尺寸；这里不直接返回，交给 DefWindowProc
+                    if (MinWidth > 0 || MinHeight > 0)
+                    {
+                        var info = System.Runtime.InteropServices.Marshal.PtrToStructure<MINMAXINFO>(lParam);
+                        FillMinTrackSize(hWnd, ref info);
+                        System.Runtime.InteropServices.Marshal.StructureToPtr(info, lParam, false);
+                        return IntPtr.Zero;
+                    }
+                    break;
+                }
             case WindowMessages.WM_LBUTTONDOWN:
             case WindowMessages.WM_LBUTTONUP:
             case WindowMessages.WM_MOUSEMOVE:

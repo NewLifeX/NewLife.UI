@@ -47,24 +47,37 @@ public static class UiFontProbe
     /// <returns>字体集合；找不到任何字体时返回 null</returns>
     public static RenderFontCollection? Detect(Double size = 14)
     {
-        var candidates = Environment.OSVersion.Platform switch
-        {
-            PlatformID.Win32NT => _windowsFonts,
-            PlatformID.MacOSX => _macFonts,
-            // Android 底层是 Linux，靠系统字体目录区分
-            PlatformID.Unix when IsAndroid() => _androidFonts,
-            PlatformID.Unix => _linuxFonts,
-            _ => [],
-        };
-
         // 中文字形不一定在首个候选中（Android 的 CJK 集合、Linux 的多语言字体），先按实际字形排序
-        var ordered = candidates
+        var ordered = Candidates()
             .Where(File.Exists)
             .OrderByDescending(path => HasChineseGlyph(path))
             .ToArray();
 
         return Load(ordered, size, null);
     }
+
+    /// <summary>探测半粗体字体集合，用于标题与数字层级；系统没有可解析的粗体字面时返回 null，由合成加粗兜底</summary>
+    /// <param name="size">字号，逻辑像素</param>
+    /// <returns>粗体字体集合；不可用时为 null</returns>
+    public static RenderFontCollection? DetectBold(Double size = 14)
+    {
+        var ordered = Candidates()
+            .Where(File.Exists)
+            .OrderByDescending(path => HasChineseGlyph(path))
+            .ToArray();
+
+        return Load(ordered, size, null, bold: true);
+    }
+
+    private static String[] Candidates() => Environment.OSVersion.Platform switch
+    {
+        PlatformID.Win32NT => _windowsFonts,
+        PlatformID.MacOSX => _macFonts,
+        // Android 底层是 Linux，靠系统字体目录区分
+        PlatformID.Unix when IsAndroid() => _androidFonts,
+        PlatformID.Unix => _linuxFonts,
+        _ => [],
+    };
 
     /// <summary>找出带汉字字形、但轮廓类型当前渲染器无法解析的字体。
     /// 这类字体需要调用方改走平台栅格化，否则只能得到缺字形方框</summary>
@@ -148,8 +161,9 @@ public static class UiFontProbe
     /// <param name="paths">字体文件路径，按顺序尝试，缺失或解析失败自动跳过</param>
     /// <param name="size">字号，逻辑像素</param>
     /// <param name="register">每加载成功一个字体就回调一次，可为空</param>
+    /// <param name="bold">是否合成加粗；系统字体文件未打包粗体字面时用描边加粗近似</param>
     /// <returns>字体集合；一个都没加载成功时返回 null</returns>
-    public static RenderFontCollection? Load(IEnumerable<String> paths, Double size, Action<RenderFont>? register)
+    public static RenderFontCollection? Load(IEnumerable<String> paths, Double size, Action<RenderFont>? register, Boolean bold = false)
     {
         if (paths == null) throw new ArgumentNullException(nameof(paths));
 
@@ -162,7 +176,7 @@ public static class UiFontProbe
             var faces = UiFontLibrary.CountFaces(path);
             for (var i = 0; i < faces; i++)
             {
-                var font = UiFontLibrary.LoadFace(path, i, size);
+                var font = UiFontLibrary.LoadFace(path, i, size, bold);
                 if (font == null) continue;
 
                 list.Add(font);

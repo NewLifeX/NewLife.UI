@@ -56,6 +56,29 @@ public class DockPanel : Panel
     /// <returns>内容尺寸</returns>
     protected override UiSize MeasureCore(UiSize available)
     {
+        // 有 Fill 子元素时面板必须占满可用空间：否则按内容测量会把内容区压成一条窄带，
+        // 侧栏、导航等兄弟元素也拿不到完整宽度
+        var size = MeasureDocked(available);
+        return HasFill && !available.IsWidthInfinite
+            ? new UiSize(available.Width, available.IsHeightInfinite ? size.Height : available.Height)
+            : size;
+    }
+
+    /// <summary>是否存在 Fill 子元素</summary>
+    private Boolean HasFill
+    {
+        get
+        {
+            foreach (var child in Children)
+            {
+                if (child is Control { Dock: UiDock.Fill }) return true;
+            }
+            return false;
+        }
+    }
+
+    private UiSize MeasureDocked(UiSize available, Boolean fill = false)
+    {
         var width = 0d;
         var height = 0d;
         var remainWidth = available.IsWidthInfinite ? Double.PositiveInfinity : available.Width;
@@ -84,8 +107,7 @@ public class DockPanel : Panel
                     height = Math.Max(height, size.Height);
                     break;
                 default:
-                    // Fill 元素只吃掉剩余空间，自身尺寸不额外撑大面板
-                    if (LastChildFill) remainWidth = Math.Max(0, remainWidth);
+                    // Fill 元素吃掉按停靠边切分后的剩余空间，自身尺寸不额外撑大面板
                     break;
             }
         }

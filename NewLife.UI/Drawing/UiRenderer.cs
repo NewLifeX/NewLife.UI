@@ -20,7 +20,7 @@ public static class UiRenderer
         if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
 
         theme ??= UiTheme.CreateLight();
-        theme.Fonts ??= UiFontProbe.Detect();
+        theme.EnsureFonts();
         scaling = scaling <= 0 ? 1 : scaling;
 
         var host = new Hosting.OffscreenHost(root, new Layout.UiSize(width, height)) { Scaling = scaling };

@@ -106,7 +106,7 @@ public sealed class UiCompositor
         // 通用装饰层：任何控件都可以声明背景、圆角与边框，具体控件只在需要时叠加自绘内容
         if (element is Control control)
         {
-            if (control.ShadowColor != null) DrawShadow(control, x, y);
+            if (control.ShadowColor != null && control.ShadowColor.Value.A > 0) DrawShadow(control, x, y);
             if (control.Background != null || control.BorderBrush != null) DrawDecoration(control, x, y);
         }
         else
@@ -119,6 +119,7 @@ public sealed class UiCompositor
         // 列表默认铺白底；显式设置背景或边框时交给通用装饰层
         if (element is ListBox lb && lb.Background == null && lb.BorderBrush == null)
             DrawSurface(x, y, lb.Bounds.Width, lb.Bounds.Height, _theme.Surface);
+        if (element is ListBox list) DrawItemSeparators(list, x, y);
 
         switch (element)
         {
@@ -151,18 +152,17 @@ public sealed class UiCompositor
     {
         var color = control.ShadowColor!.Value;
         var blur = Math.Max(0, control.ShadowBlur);
+        if (color.A == 0) return;
         var layers = blur < 1 ? 1 : (Int32)Math.Min(8, Math.Ceiling(blur));
         for (var i = layers; i >= 1; i--)
         {
-            var spread = blur * i / layers;
-            var alpha = (Byte)Math.Clamp(color.A * (1.0 - (Double)i / (layers + 1)) / 2, 1, 255);
+            // 逐层外扩半像素级，避免层间出现可见的"套圈"；越靠外越透明
+            var spread = blur * i / layers * 0.5;
+            var alpha = (Byte)Math.Clamp(color.A * (1.0 - (Double)i / (layers + 1)) / (layers * 1.5), 1, 255);
             var paint = CreatePaint(ImageColor.FromArgb(alpha, color.R, color.G, color.B));
-            _canvas.FillOval(
-                (Single)((x + control.Bounds.Width / 2) * _scaling),
-                (Single)((y + control.Bounds.Height / 2 + control.ShadowOffsetY) * _scaling),
-                (Single)((control.Bounds.Width / 2 + spread) * _scaling),
-                (Single)((control.Bounds.Height / 2 + spread) * _scaling),
-                paint);
+            var width = control.Bounds.Width + spread * 2;
+            var height = control.Bounds.Height + spread * 2;
+            DrawRoundedSurface(x - spread, y - spread + control.ShadowOffsetY, width, height, control.CornerRadius + spread, ImageColor.FromArgb(alpha, color.R, color.G, color.B));
         }
     }
 
@@ -177,15 +177,65 @@ public sealed class UiCompositor
         if (control.Background != null) DrawRoundedSurface(x, y, width, height, control.CornerRadius, control.Background.Value);
 
         if (control.BorderBrush != null && control.BorderThickness > 0)
+            DrawRoundedBorder(x, y, width, height, control.CornerRadius, Math.Max(1, control.BorderThickness), control.BorderBrush.Value);
+    }
+
+    /// <summary>沿圆角矩形描边：四条细边 + 四个圆环角段，避免直角边框压在圆角背景外面</summary>
+    /// <param name="x">左上角横坐标</param>
+    /// <param name="y">左上角纵坐标</param>
+    /// <param name="width">宽度</param>
+    /// <param name="height">高度</param>
+    /// <param name="radius">圆角半径</param>
+    /// <param name="thickness">线宽</param>
+    /// <param name="color">颜色</param>
+    /// <summary>沿圆角矩形描边：外轮廓 + 反向内轮廓组成等宽环</summary>
+    /// <param name="x">左上角横坐标</param>
+    /// <param name="y">左上角纵坐标</param>
+    /// <param name="width">宽度</param>
+    /// <param name="height">高度</param>
+    /// <param name="radius">圆角半径</param>
+    /// <param name="thickness">线宽</param>
+    /// <param name="color">颜色</param>
+    private void DrawRoundedBorder(Double x, Double y, Double width, Double height, Double radius, Double thickness, ImageColor color)
+    {
+        if (thickness <= 0 || width <= 0 || height <= 0) return;
+        if (radius > 0) radius = Math.Min(radius, Math.Min(width, height) / 2);
+
+        // 直角退化：四条直边即可
+        if (radius < 1 || width <= radius * 2 || height <= radius * 2)
         {
-            // 边框按矩形逐边描线，线宽取 BorderThickness；直接 DrawRect 会用画笔默认样式只填不描
-            var t = Math.Max(1, control.BorderThickness);
-            var right = x + width - t;
-            var bottom = y + height - t;
-            DrawSurface(x, y, width, t, control.BorderBrush.Value);
-            DrawSurface(x, bottom, width, t, control.BorderBrush.Value);
-            DrawSurface(x, y + t, t, Math.Max(0, height - t * 2), control.BorderBrush.Value);
-            DrawSurface(right, y + t, t, Math.Max(0, height - t * 2), control.BorderBrush.Value);
+            var right = x + width - thickness;
+            var bottom = y + height - thickness;
+            DrawSurface(x, y, width, thickness, color);
+            DrawSurface(x, bottom, width, thickness, color);
+            DrawSurface(x, y + thickness, thickness, Math.Max(0, height - thickness * 2), color);
+            DrawSurface(right, y + thickness, thickness, Math.Max(0, height - thickness * 2), color);
+            return;
+        }
+
+        // 外轮廓 + 内轮廓组成等宽环，一次路径填充完成，四角与直边自动连续无接缝
+        _canvas.FillPath(CreateRingPath(x, y, width, height, radius, thickness), CreatePaint(color));
+    }
+    /// <summary>在相邻未选中列表项之间画 1px 分隔线，选中行两侧留空</summary>
+    /// <param name="list">列表</param>
+    /// <param name="x">列表左上角横坐标</param>
+    /// <param name="y">列表左上角纵坐标</param>
+    private void DrawItemSeparators(ListBox list, Double x, Double y)
+    {
+        if (list.Orientation != Layout.UiOrientation.Vertical) return;
+
+        var brush = list.SeparatorBrush;
+        if (brush == null) return;
+
+        var items = list.Children.OfType<ListBoxItem>().ToList();
+        for (var i = 1; i < items.Count; i++)
+        {
+            var previous = items[i - 1];
+            var current = items[i];
+            if (previous.IsSelected || current.IsSelected) continue;
+
+            var top = y + current.Bounds.Y;
+            DrawSurface(x + previous.LeftPadding, top, Math.Max(0, list.Bounds.Width - previous.LeftPadding * 2), 1, brush.Value);
         }
     }
 
@@ -196,59 +246,108 @@ public sealed class UiCompositor
     }
 
     /// <summary>绘制标签：先铺背景再写字</summary>
+    /// <param name="label">标签</param>
+    /// <param name="x">左上角横坐标</param>
+    /// <param name="y">左上角纵坐标</param>
     private void DrawLabel(Label label, Double x, Double y)
     {
-        // 背景与圆角是标签自带的视觉属性，先铺底再写字
-        if (label.Background != null) DrawRoundedSurface(x, y, label.Bounds.Width, label.Bounds.Height, label.CornerRadius, label.Background.Value);
+        // 背景与圆角是标签自带的视觉属性，先铺底再写字。
+        // 极小的标签（≤24）按多边形铺底，避免短边上的圆弧把整块文字底色吃成圆点
+        if (label.Background != null)
+        {
+            var radius = label.CornerRadius;
+            if (radius > 0 && Math.Min(label.Bounds.Width, label.Bounds.Height) <= 24) radius = 0;
+            DrawRoundedSurface(x, y, label.Bounds.Width, label.Bounds.Height, radius, label.Background.Value);
+        }
 
         var paint = CreatePaint(label.Foreground ?? _theme.Foreground);
+        var fonts = SelectFonts(label.IsBold);
         var fontSize = _theme.ScaleFont(label.FontSize);
-        DrawText(label.Text, x, y + (label.Bounds.Height - fontSize) / 2, fontSize, paint);
+        DrawTextCentered(label.Text, x, y + label.Bounds.Height / 2, label.Bounds.Width, fontSize, paint, fonts);
     }
 
+    /// <summary>绘制按钮：按外观档位与状态铺底、描边、写字，按下整体下移 1px，聚焦时加 2px 外描边</summary>
+    /// <param name="button">按钮</param>
+    /// <param name="x">左上角横坐标</param>
+    /// <param name="y">左上角纵坐标</param>
     private void DrawButton(Button button, Double x, Double y)
     {
-        var (background, foreground) = ResolveButtonColors(button);
-        DrawRoundedSurface(x, y, button.Bounds.Width, button.Bounds.Height, button.CornerRadius, background);
+        var (background, foreground, border) = ResolveButtonColors(button);
+        var top = y + (button.IsPressed ? 1 : 0);
+
+        if (background.A > 0) DrawRoundedSurface(x, top, button.Bounds.Width, button.Bounds.Height, button.CornerRadius, background);
+        if (border != null) DrawRoundedBorder(x, top, button.Bounds.Width, button.Bounds.Height, button.CornerRadius, 1, border.Value);
+
+        // 焦点框：设计稿要求 2px 强调色外描边，画在控件外侧，不挤压文字
+        if (button.Focusable && button.IsFocused)
+            DrawRoundedBorder(x - 2, top - 2, button.Bounds.Width + 4, button.Bounds.Height + 4, button.CornerRadius + 2, 2, _theme.Accent);
 
         var paint = CreatePaint(foreground);
+        var fonts = SelectFonts(button.IsBold);
         var fontSize = _theme.ScaleFont(button.FontSize);
-        var textWidth = EstimateWidth(button.Content, fontSize);
-        DrawText(button.Content, x + (button.Bounds.Width - textWidth) / 2, y + (button.Bounds.Height - fontSize) / 2, fontSize, paint);
+        DrawTextCentered(button.Content, x, top + button.Bounds.Height / 2, button.Bounds.Width, fontSize, paint, fonts);
     }
 
-    /// <summary>按可视状态挑按钮配色：禁用优先，其次按下、悬停，最后回到常规</summary>
+    /// <summary>按可视状态与外观档位挑按钮配色：禁用优先，其次按下、悬停，最后回到常规</summary>
     /// <param name="button">按钮</param>
-    /// <returns>背景色与文字色</returns>
-    private (ImageColor Background, ImageColor Foreground) ResolveButtonColors(Button button)
+    /// <returns>背景色（透明时为 A=0）、文字色与边框色（无边框为 null）</returns>
+    public (ImageColor Background, ImageColor Foreground, ImageColor? Border) ResolveButtonColors(Button button)
     {
         var accent = button.Accent ?? _theme.Accent;
         var onAccent = button.AccentForeground ?? _theme.AccentForeground;
-        if (!button.IsEnabled) return (_theme.Border, _theme.MutedForeground);
-        if (button.IsPressed) return (Darken(accent, 0.2), onAccent);
-        if (button.IsPointerOver) return (Darken(accent, 0.1), onAccent);
-        return (accent, onAccent);
+        var transparent = ImageColor.FromArgb(0, 0, 0, 0);
+
+        if (!button.IsEnabled)
+        {
+            if (button.Variant == UiButtonVariant.Ghost) return (transparent, _theme.MutedForeground, null);
+            if (button.Variant == UiButtonVariant.Secondary) return (_theme.Subtle, _theme.MutedForeground, _theme.Border);
+            return (_theme.Border, _theme.MutedForeground, null);
+        }
+
+        switch (button.Variant)
+        {
+            case UiButtonVariant.Secondary:
+                {
+                    var background = button.IsPressed ? Darken(_theme.Hover, 0.05) : button.IsPointerOver ? _theme.Hover : _theme.Surface;
+                    return (background, button.Foreground ?? _theme.Foreground, _theme.Border);
+                }
+            case UiButtonVariant.Ghost:
+                {
+                    // 文字按钮：只有悬停/按下时有底色，文字始终是强调色（可被 Foreground 覆盖）
+                    var background = button.IsPressed || button.IsPointerOver ? _theme.Hover : transparent;
+                    return (background, button.Foreground ?? _theme.Accent, null);
+                }
+            default:
+                {
+                    var hover = _theme.AccentHover != null && button.Accent == null ? _theme.AccentHover.Value : Darken(accent, 0.1);
+                    if (button.IsPressed) return (Darken(accent, 0.2), onAccent, null);
+                    if (button.IsPointerOver) return (hover, onAccent, null);
+                    return (accent, onAccent, null);
+                }
+        }
     }
 
     private void DrawTextBox(TextBox textBox, Double x, Double y)
     {
         var bounds = textBox.Bounds;
-        DrawRoundedSurface(x, y, bounds.Width, bounds.Height, textBox.CornerRadius, _theme.Surface);
+        var background = textBox.Background ?? _theme.Surface;
+        DrawRoundedSurface(x, y, bounds.Width, bounds.Height, textBox.CornerRadius, background);
 
-        var borderColor = textBox.IsFocused ? _theme.Accent : _theme.Border;
-        // 文本框边框同样不能用 DrawRect（默认画笔是填充式），改为四条细边描线
-        var t = 1d;
-        DrawSurface(x, y, bounds.Width, t, borderColor);
-        DrawSurface(x, y + bounds.Height - t, bounds.Width, t, borderColor);
-        DrawSurface(x, y + t, t, Math.Max(0, bounds.Height - t * 2), borderColor);
-        DrawSurface(x + bounds.Width - t, y + t, t, Math.Max(0, bounds.Height - t * 2), borderColor);
+        // 聚焦：1px 强调色边框 + 内侧 1px 半透明强调色外发光（设计稿的 focus ring）
+        var borderColor = textBox.IsFocused ? _theme.Accent : textBox.BorderBrush ?? _theme.Border;
+        DrawRoundedBorder(x, y, bounds.Width, bounds.Height, textBox.CornerRadius, 1, borderColor);
+        if (textBox.IsFocused)
+        {
+            var glow = ImageColor.FromArgb(0x40, _theme.Accent.R, _theme.Accent.G, _theme.Accent.B);
+            DrawRoundedBorder(x + 1, y + 1, bounds.Width - 2, bounds.Height - 2, Math.Max(0, textBox.CornerRadius - 1), 1, glow);
+        }
 
         var text = textBox.Text;
         var textSize = _theme.ScaleFont(textBox.FontSize);
+        var textY = y + bounds.Height / 2;
         if (text.IsNullOrEmpty() && !textBox.Placeholder.IsNullOrEmpty())
         {
-            DrawText(textBox.Placeholder, x + textBox.InnerPadding, y + (bounds.Height - textSize) / 2, textSize,
-                CreatePaint(_theme.MutedForeground));
+            DrawTextAt(textBox.Placeholder, x + textBox.InnerPadding, textY, textSize, CreatePaint(_theme.MutedForeground));
         }
         else
         {
@@ -259,28 +358,58 @@ public sealed class UiCompositor
                 var end = Math.Max(textBox.CaretIndex, textBox.SelectionStart);
                 var left = textBox.MeasureRangeWidth(0, start);
                 var width = textBox.MeasureRangeWidth(start, end);
-                DrawSurface(offsetX + left, y + 6, width, bounds.Height - 12, _theme.Accent);
+                DrawSurface(offsetX + left, y + 7, width, bounds.Height - 14, _theme.Accent);
             }
 
-            DrawText(text, offsetX, y + (bounds.Height - textSize) / 2, textSize,
-                CreatePaint(_theme.Foreground));
+            DrawTextAt(text, offsetX, textY, textSize, CreatePaint(textBox.Foreground ?? _theme.Foreground));
 
             if (textBox.IsFocused)
             {
                 var caretX = offsetX + textBox.MeasureRangeWidth(0, Math.Min(textBox.CaretIndex, text.Length));
-                DrawSurface(caretX, y + 6, 1, bounds.Height - 12, _theme.Foreground);
+                DrawSurface(caretX, y + 7, 1, Math.Max(0, bounds.Height - 14), _theme.Foreground);
             }
         }
     }
 
     private void DrawListItem(ListBoxItem item, Double x, Double y)
     {
-        if (item.IsSelected) DrawSurface(x, y, item.Bounds.Width, item.Bounds.Height, _theme.Accent);
-        else if (item.IsPointerOver) DrawSurface(x, y, item.Bounds.Width, item.Bounds.Height, _theme.Hover);
+        var width = item.Bounds.Width;
+        var height = item.Bounds.Height;
+        var radius = item.CornerRadius;
 
-        var paint = CreatePaint(item.IsSelected ? _theme.AccentForeground : _theme.Foreground);
+        // 选中为强调色底，悬停为悬停底色；都按控件圆角，与设计稿的圆角选中行一致
+        if (item.IsSelected)
+        {
+            // 选中行向内收缩 2px，透出列表边缘的留白，避免高亮块顶到分隔线；
+            // 底色用主题强调色，标签自带的 Control.Background 不参与
+            DrawRoundedSurface(x + 2, y + 1, width - 4, height - 2, radius, _theme.Accent);
+        }
+        else if (item.IsPointerOver && item.Background == null)
+        {
+            DrawRoundedSurface(x + 2, y + 1, width - 4, height - 2, radius, _theme.Hover);
+        }
+        else if (item.Background != null && item.Background.Value.A > 0)
+        {
+            DrawRoundedSurface(x, y, width, height, radius, item.Background.Value);
+        }
+
+        var foreground = item.IsSelected ? item.Foreground ?? _theme.AccentForeground : item.Foreground ?? _theme.Foreground;
+        var fonts = SelectFonts(item.IsBold);
         var itemSize = _theme.ScaleFont(item.FontSize);
-        DrawText(item.Text, x + item.LeftPadding, y + (item.Bounds.Height - itemSize) / 2, itemSize, paint);
+        var textY = y + height / 2;
+        DrawTextAt(item.Text, x + item.LeftPadding, textY, itemSize, CreatePaint(foreground), fonts);
+
+        if (!item.Status.IsNullOrEmpty())
+        {
+            // 状态文字右对齐、次要色；选中态用前景色半透明，保证对比度
+            var statusColor = item.IsSelected
+                ? ImageColor.FromArgb(0xB0, foreground.R, foreground.G, foreground.B)
+                : _theme.MutedForeground;
+            var statusSize = _theme.ScaleFont(Math.Max(10, item.FontSize - 2));
+            var statusWidth = MeasureText(item.Status, statusSize, null);
+            var right = x + width - item.LeftPadding - 2;
+            DrawTextAt(item.Status, right - statusWidth, textY, statusSize, CreatePaint(statusColor), null);
+        }
     }
 
     /// <summary>绘制对话框：外框、标题栏与标题文字，内容由子元素自行绘制</summary>    /// <param name="dialog">对话框</param>
@@ -333,19 +462,86 @@ public sealed class UiCompositor
             return;
         }
 
+        // 用填充路径一次画完整圆角矩形（设备像素坐标，四角三次贝塞尔）；
+        // 此前是整块矩形打底再叠四个圆，边缘会出现可见的圆块接缝
+        _canvas.FillPath(CreateRoundedRectPath(x, y, width, height, radius), CreatePaint(color));
+    }
+
+    /// <summary>构造设备像素坐标的圆角矩形路径</summary>
+    private ImagePath CreateRoundedRectPath(Double x, Double y, Double width, Double height, Double radius)
+    {
+        var k = 0.5522847498;
         var r = radius;
+        var sx = (Single)(x * _scaling);
+        var sy = (Single)(y * _scaling);
+        var ex = (Single)((x + width) * _scaling);
+        var ey = (Single)((y + height) * _scaling);
+        var cs = (Single)(r * _scaling);
+        var ck = (Single)(r * k * _scaling);
 
-        // 先用整块矩形打底，圆角只影响四个角的外形：
-        // 之前只拼中间十字，半径较大时十字宽度被压成负数，整块面就成了空白
-        DrawSurface(x, y, width, height, color);
+        var path = new ImagePath();
+        path.MoveTo(sx + cs, sy);
+        path.LineTo(ex - cs, sy);
+        path.CubicTo(ex - cs + ck, sy, ex, sy + cs - ck, ex, sy + cs);
+        path.LineTo(ex, ey - cs);
+        path.CubicTo(ex, ey - cs + ck, ex - cs + ck, ey, ex - cs, ey);
+        path.LineTo(sx + cs, ey);
+        path.CubicTo(sx + cs - ck, ey, sx, ey - cs + ck, sx, ey - cs);
+        path.LineTo(sx, sy + cs);
+        path.CubicTo(sx, sy + cs - ck, sx + cs - ck, sy, sx + cs, sy);
+        path.Close();
+        return path;
+    }
 
-        var paint = CreatePaint(color);
-        var d = (Single)((r - 0.5) * _scaling * 2);
-        var radiusX = d / 2;
-        _canvas.FillOval((Single)((x + r) * _scaling), (Single)((y + r) * _scaling), radiusX, radiusX, paint);
-        _canvas.FillOval((Single)((x + width - r) * _scaling), (Single)((y + r) * _scaling), radiusX, radiusX, paint);
-        _canvas.FillOval((Single)((x + r) * _scaling), (Single)((y + height - r) * _scaling), radiusX, radiusX, paint);
-        _canvas.FillOval((Single)((x + width - r) * _scaling), (Single)((y + height - r) * _scaling), radiusX, radiusX, paint);
+    /// <summary>构造圆角矩形描边路径：外轮廓加内轮廓。内轮廓必须反向绘制，
+    /// 否则同向轮廓在非零填充下会被并成整个外框实心块</summary>
+    private ImagePath CreateRingPath(Double x, Double y, Double width, Double height, Double radius, Double thickness)
+    {
+        var path = CreateRoundedRectPath(x, y, width, height, radius);
+        var inner = Math.Max(0, radius - thickness);
+        AppendRoundedRect(path, x + thickness, y + thickness, width - thickness * 2, height - thickness * 2, inner, reverse: true);
+        return path;
+    }
+
+    /// <summary>追加一条圆角矩形轮廓；<paramref name="reverse"/> 为 true 时逆时针绘制，用于在内侧挖空</summary>
+    private void AppendRoundedRect(ImagePath path, Double x, Double y, Double width, Double height, Double radius, Boolean reverse = false)
+    {
+        if (width <= 0 || height <= 0) return;
+        if (radius > 0) radius = Math.Min(radius, Math.Min(width, height) / 2);
+
+        var k = 0.5522847498;
+        var sx = (Single)(x * _scaling);
+        var sy = (Single)(y * _scaling);
+        var ex = (Single)((x + width) * _scaling);
+        var ey = (Single)((y + height) * _scaling);
+        var cs = (Single)(radius * _scaling);
+        var ck = (Single)(radius * k * _scaling);
+
+        if (reverse)
+        {
+            path.MoveTo(sx + cs, sy);
+            path.CubicTo(sx + cs - ck, sy, sx, sy + cs - ck, sx, sy + cs);
+            path.LineTo(sx, ey - cs);
+            path.CubicTo(sx, ey - cs + ck, sx + cs - ck, ey, sx + cs, ey);
+            path.LineTo(ex - cs, ey);
+            path.CubicTo(ex - cs + ck, ey, ex, ey - cs + ck, ex, ey - cs);
+            path.LineTo(ex, sy + cs);
+            path.CubicTo(ex, sy + cs - ck, ex - cs + ck, sy, ex - cs, sy);
+            path.LineTo(sx + cs, sy);
+            path.Close();
+            return;
+        }
+
+        path.MoveTo(sx + cs, sy);
+        path.LineTo(ex - cs, sy);
+        path.CubicTo(ex - cs + ck, sy, ex, sy + cs - ck, ex, sy + cs);
+        path.LineTo(ex, ey - cs);
+        path.CubicTo(ex, ey - cs + ck, ex - cs + ck, ey, ex - cs, ey);
+        path.LineTo(sx + cs, ey);
+        path.CubicTo(sx + cs - ck, ey, sx, ey - cs + ck, sx, ey - cs);
+        path.LineTo(sx, sy + cs);
+        path.CubicTo(sx, sy + cs - ck, sx + cs - ck, sy, sx + cs, sy);
+        path.Close();
     }
 
     /// <summary>按比例压暗颜色，用于悬停态等细微反馈</summary>
@@ -358,13 +554,60 @@ public sealed class UiCompositor
             (Byte)(color.B * scale));
     }
 
-    private void DrawText(String? text, Double x, Double y, Double fontSize, RenderPaint paint)
+    private void DrawText(String? text, Double x, Double y, Double fontSize, RenderPaint paint, RenderFontCollection? fonts = null)
     {
-        if (text.IsNullOrEmpty() || _theme.Fonts == null) return;
+        fonts ??= SelectFonts(false);
+        if (text.IsNullOrEmpty() || (fonts ??= _theme.Fonts ??= UiFontProbe.Detect(fontSize)) == null) return;
 
-        var layout = RenderTextLayout.Create(text, _theme.Fonts, Single.MaxValue, RenderTextAlignment.Left);
+        var layout = RenderTextLayout.Create(text, fonts, Single.MaxValue, RenderTextAlignment.Left);
         _canvas.DrawTextLayout(layout, (Single)(x * _scaling), (Single)(y * _scaling), paint);
     }
+
+    /// <summary>以给定纵向中心绘制单行文本，用于按钮、输入框等垂直居中的控件</summary>
+    private void DrawTextAt(String? text, Double x, Double centerY, Double fontSize, RenderPaint paint, RenderFontCollection? fonts = null)
+    {
+        fonts ??= SelectFonts(false);
+        if (text.IsNullOrEmpty() || (fonts ??= _theme.Fonts ??= UiFontProbe.Detect(fontSize)) == null) return;
+
+        var layout = RenderTextLayout.Create(text, fonts, Single.MaxValue, RenderTextAlignment.Left);
+        var top = centerY - layout.Height / 2;
+        _canvas.DrawTextLayout(layout, (Single)(x * _scaling), (Single)(top * _scaling), paint);
+    }
+
+    /// <summary>在给定宽度内水平居中绘制单行文本</summary>
+    private void DrawTextCentered(String? text, Double x, Double centerY, Double width, Double fontSize, RenderPaint paint, RenderFontCollection? fonts = null)
+    {
+        if (text.IsNullOrEmpty()) return;
+
+        var textWidth = MeasureText(text, fontSize, fonts);
+        DrawTextAt(text, x + (width - textWidth) / 2, centerY, fontSize, paint, fonts);
+    }
+
+    /// <summary>按字体集合实测文本宽度，用于居中；字体缺失时退回按字符估算</summary>
+    /// <param name="text">文本</param>
+    /// <param name="fontSize">字号</param>
+    /// <param name="fonts">字体集合，为空时取主题常规字面</param>
+    /// <returns>宽度，逻辑像素</returns>
+    private Double MeasureText(String? text, Double fontSize, RenderFontCollection? fonts)
+    {
+        if (text.IsNullOrEmpty()) return 0;
+
+        fonts ??= SelectFonts(false) ?? _theme.Fonts;
+        if (fonts != null)
+        {
+            var layout = RenderTextLayout.Create(text, fonts, Single.MaxValue, RenderTextAlignment.Left);
+            // 排版尺寸按主题基准字号算得，控件字号不同时按比例换算
+            var ratio = fontSize / Math.Max(1, _theme.FontSize);
+            return layout.Width * ratio;
+        }
+
+        return EstimateWidth(text, fontSize);
+    }
+
+    /// <summary>按字重选取字体集合：粗体优先用主题的粗体字面，缺失时回退常规字面</summary>
+    /// <param name="bold">是否粗体</param>
+    /// <returns>字体集合，可能为空</returns>
+    private RenderFontCollection? SelectFonts(Boolean bold) => bold ? _theme.BoldFonts ?? _theme.Fonts : _theme.Fonts;
 
     /// <summary>按字符宽度估算文本宽度，用于居中与裁剪；真实字距由字体排版决定</summary>
     /// <param name="text">文本</param>

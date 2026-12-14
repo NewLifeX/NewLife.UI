@@ -21,8 +21,9 @@ public static class UiFontLibrary
     /// <param name="path">字体文件路径</param>
     /// <param name="index">面序号，从 0 开始</param>
     /// <param name="size">字号</param>
+    /// <param name="bold">是否合成加粗</param>
     /// <returns>字体；文件缺失、解析失败时返回 null</returns>
-    public static RenderFont? LoadFace(String path, Int32 index, Double size)
+    public static RenderFont? LoadFace(String path, Int32 index, Double size, Boolean bold = false)
     {
         if (path == null) throw new ArgumentNullException(nameof(path));
         if (!File.Exists(path)) return null;
@@ -33,7 +34,7 @@ public static class UiFontLibrary
             var face = ExtractFace(File.ReadAllBytes(path), index);
             File.WriteAllBytes(temp, face);
 
-            return RenderFont.FromFile(temp, (Single)size);
+            return RenderFont.FromFile(temp, (Single)size, bold);
         }
         catch (Exception ex)
         {

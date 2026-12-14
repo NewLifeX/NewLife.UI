@@ -33,7 +33,7 @@ public class UIViewControllerBase : UIViewController
 
         Scaling = UIScreen.MainScreen.Scale;
         if (!Rendering.UiScaling.IsValid(Scaling)) Scaling = 1;
-        Theme.Fonts = Rendering.UiFontProbe.Detect();
+        Theme.EnsureFonts();
 
         // 系统字体中渲染器解析不了轮廓的那部分，需要平台补齐文字
         var platformOnly = Rendering.UiFontProbe.FindPlatformOnlyFonts();

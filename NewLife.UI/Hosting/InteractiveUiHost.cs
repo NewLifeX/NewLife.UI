@@ -48,7 +48,7 @@ public sealed class InteractiveUiHost : IDisposable
     {
         _host = new OffscreenHost(root, size);
         Theme = theme ?? UiTheme.CreateLight();
-        if (Theme.Fonts == null) Theme.Fonts = UiFontProbe.Detect();
+        Theme.EnsureFonts();
     }
 
     /// <summary>设置设备缩放比例；比例变化会按新缩放重新布局</summary>

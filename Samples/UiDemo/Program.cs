@@ -10,11 +10,17 @@ namespace NewLife.UI.Samples;
 /// 不带参数时打开窗口，界面可用鼠标与键盘操作；带 --once 时渲染一帧后退出，供 CI 与无图形环境使用</summary>
 public static class Program
 {
-    /// <summary>缺省客户区宽度，逻辑像素</summary>
-    public const Int32 Width = 760;
+    /// <summary>缺省客户区宽度，逻辑像素；与设计稿 560×640 一致</summary>
+    public const Int32 Width = 560;
 
     /// <summary>缺省客户区高度，逻辑像素</summary>
-    public const Int32 Height = 780;
+    public const Int32 Height = 640;
+
+    /// <summary>客户区最小宽度，逻辑像素</summary>
+    public const Int32 MinWidth = 480;
+
+    /// <summary>客户区最小高度，逻辑像素</summary>
+    public const Int32 MinHeight = 520;
 
     /// <summary>入口</summary>
     /// <param name="args">命令行参数：--once 渲染一帧后退出；--png {路径} 保存截图；--dark 以深色主题启动；--gdi 在 Windows 上用软件呈现；--xaml 用 XAML 声明式界面替换手写界面树</param>

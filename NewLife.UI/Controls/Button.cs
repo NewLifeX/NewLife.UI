@@ -11,6 +11,9 @@ public class Button : InteractiveControl
     /// <summary>点击事件</summary>
     public event EventHandler? Click;
 
+    /// <summary>按钮外观：主按钮（强调色填充）、次按钮（表面色 + 边框）、文字按钮（透明 + 强调色文字）</summary>
+    public UiButtonVariant Variant { get; set; } = UiButtonVariant.Primary;
+
     /// <summary>按钮主色；为空时跟随主题强调色</summary>
     public ImageColor? Accent { get; set; }
 
@@ -34,6 +37,7 @@ public class Button : InteractiveControl
         var size = FontSize <= 0 ? 14 : FontSize;
         var width = 0d;
         foreach (var c in Content) width += c > 0x2E80 ? size : size * 0.55;
+        if (IsBold) width *= 1.04;
 
         // 左右各留 16 的内边距，按钮文字才不会贴着边框；与设计稿 34 高的控件尺寸对齐
         width += 32;

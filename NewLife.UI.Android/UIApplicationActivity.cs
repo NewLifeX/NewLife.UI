@@ -40,7 +40,7 @@ public class UIApplicationActivity : Activity, ISurfaceHolderCallback
         Scaling = Resources?.DisplayMetrics?.Density ?? 1;
 
         // 移动端没有桌面字体目录，必须显式探测系统字体，否则文字不显示
-        Theme.Fonts = Rendering.UiFontProbe.Detect();
+        Theme.EnsureFonts();
 
         // 系统唯一的中文字体若是 CFF 轮廓，托管渲染器拿不到字形，改由平台栅格化补齐
         PlatformOnlyFonts = Rendering.UiFontProbe.FindPlatformOnlyFonts();

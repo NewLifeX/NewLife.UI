@@ -16,6 +16,12 @@ public abstract class Control : UiElement
     /// <summary>主轴拉伸权重；大于 0 时按权重瓜分主轴剩余空间</summary>
     public Double Grow { get; set; }
 
+    /// <summary>固定宽度，逻辑像素；大于 0 时按此宽度参与布局（图标、头像等定尺寸块）</summary>
+    public Double Width { get; set; }
+
+    /// <summary>固定高度，逻辑像素；大于 0 时按此高度参与布局</summary>
+    public Double Height { get; set; }
+
     /// <summary>停靠位置；配合 <see cref="DockPanel"/> 使用，默认不参与停靠</summary>
     public UiDock Dock { get; set; }
 
@@ -42,6 +48,12 @@ public abstract class Control : UiElement
 
     /// <summary>文本颜色；为空时跟随主题</summary>
     public ImageColor? Foreground { get; set; }
+
+    /// <summary>字重，400 常规、600 半粗；大于等于 600 时使用主题的粗体字面</summary>
+    public Int32 FontWeight { get; set; } = 400;
+
+    /// <summary>是否使用粗体字面</summary>
+    public Boolean IsBold => FontWeight >= 600;
 
     /// <summary>控件可视状态变化事件，供样式表重放伪状态规则</summary>
     public event EventHandler? StateChanged;
@@ -75,9 +87,11 @@ public abstract class Control : UiElement
             Math.Max(0, available.Width - Margin.Horizontal - Padding.Horizontal),
             Math.Max(0, available.Height - Margin.Vertical - Padding.Vertical));
         var content = MeasureCore(inner);
+        // 固定尺寸必须把内外边距算进去，否则 Width=176 + Margin=12 的侧栏只排到 176，
+        // 右侧 12px 被内容区盖住；Margin 为 0 时行为与之前完全一致
         DesiredSize = new UiSize(
-            content.Width + Margin.Horizontal + Padding.Horizontal,
-            content.Height + Margin.Vertical + Padding.Vertical);
+            Width > 0 ? Width + Margin.Horizontal : content.Width + Margin.Horizontal + Padding.Horizontal,
+            Height > 0 ? Height + Margin.Vertical : content.Height + Margin.Vertical + Padding.Vertical);
         ClearInvalidation(UiInvalidation.Measure);
         return DesiredSize;
     }

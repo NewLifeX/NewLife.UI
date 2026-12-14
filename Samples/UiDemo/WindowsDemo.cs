@@ -31,6 +31,8 @@ internal static class WindowsDemo
             // 界面自行铺满整窗，跳过系统擦除避免闪烁
             SuppressEraseBackground = true,
             UseDirect2D = UseDirect2D,
+            MinWidth = Program.MinWidth,
+            MinHeight = Program.MinHeight,
         };
         if (!window.Create())
         {
@@ -49,6 +51,7 @@ internal static class WindowsDemo
         {
             host.SetScaling(window.Scaling);
             showcase.Scaling = window.Scaling;
+            showcase.SyncScaling();
             host.RequestLayout();
         };
         showcase.Scaling = window.Scaling;
@@ -98,6 +101,7 @@ internal static class WindowsDemo
         return 0;
     }
 
+
     private static void OnPointer(Win32Window window, InteractiveUiHost host, Double x, Double y, Int32 message)
     {
         var type = message switch
@@ -133,6 +137,7 @@ internal static class WindowsDemo
         host.RequestLayout();
         window.Invalidate();
     }
+
 
     /// <summary>把当前帧保存为 PNG，供文档与 CI 校验</summary>
     private static Int32 SavePng(ImageFrame frame, String? path)

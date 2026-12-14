@@ -34,7 +34,7 @@ public class UIViewControllerBase : UIViewController
         // Catalyst 下窗口缩放来自当前 trait，而非固定屏幕
         Scaling = TraitCollection?.DisplayScale > 0 ? TraitCollection.DisplayScale : UIScreen.MainScreen.Scale;
         if (!Rendering.UiScaling.IsValid(Scaling)) Scaling = 1;
-        Theme.Fonts = Rendering.UiFontProbe.Detect();
+        Theme.EnsureFonts();
 
         var platformOnly = Rendering.UiFontProbe.FindPlatformOnlyFonts();
         if (platformOnly.Count > 0) UsePlatformText = true;

@@ -49,6 +49,32 @@ public static class WindowMessages
 
     /// <summary>背景擦除</summary>
     public const Int32 WM_ERASEBKGND = 0x0014;
+
+    /// <summary>查询窗口最小/最大尺寸</summary>
+    public const Int32 WM_GETMINMAXINFO = 0x0024;
+
+    /// <summary>窗口位置或尺寸已变化</summary>
+    public const Int32 WM_WINDOWPOSCHANGED = 0x0047;
+}
+
+/// <summary>窗口尺寸限制（MINMAXINFO），只需关心最小跟踪尺寸</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct MINMAXINFO
+{
+    /// <summary>保留位置</summary>
+    public POINT ptReserved;
+
+    /// <summary>最大化时占用的最大尺寸</summary>
+    public POINT ptMaxSize;
+
+    /// <summary>最大化时的位置</summary>
+    public POINT ptMaxPosition;
+
+    /// <summary>最小跟踪尺寸（窗口外形，设备像素）</summary>
+    public POINT ptMinTrackSize;
+
+    /// <summary>最大跟踪尺寸（窗口外形，设备像素）</summary>
+    public POINT ptMaxTrackSize;
 }
 
 /// <summary>窗口样式与消息处理委托</summary>
@@ -230,6 +256,13 @@ public static class NativeMethods
     /// <returns>成功为真</returns>
     [DllImport("user32.dll")]
     public static extern Boolean GetClientRect(IntPtr hWnd, out RECT lpRect);
+
+    /// <summary>取窗口外形矩形（屏幕坐标，含非客户区）</summary>
+    /// <param name="hWnd">窗口句柄</param>
+    /// <param name="lpRect">输出矩形</param>
+    /// <returns>成功为真</returns>
+    [DllImport("user32.dll")]
+    public static extern Boolean GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     /// <summary>开始绘制</summary>
     /// <param name="hWnd">窗口句柄</param>

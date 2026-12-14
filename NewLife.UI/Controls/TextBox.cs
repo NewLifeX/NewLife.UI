@@ -41,6 +41,9 @@ public class TextBox : InteractiveControl
     /// <summary>最小宽度，单位逻辑像素</summary>
     public Double MinWidth { get; set; } = 120;
 
+    /// <summary>控件高度，逻辑像素；设计稿输入框固定 34</summary>
+    public Double MinHeight { get; set; } = 34;
+
     /// <summary>是否只读；只读时仍可选中与滚动</summary>
     public Boolean IsReadOnly { get; set; }
 
@@ -211,7 +214,7 @@ public class TextBox : InteractiveControl
     protected override Layout.UiSize MeasureCore(Layout.UiSize available)
     {
         var width = Math.Max(MinWidth, 0);
-        return new Layout.UiSize(Double.IsFinite(available.Width) ? Math.Min(width, available.Width) : width, 32);
+        return new Layout.UiSize(Double.IsFinite(available.Width) ? Math.Min(width, available.Width) : width, MinHeight <= 0 ? 32 : MinHeight);
     }
 
     /// <summary>测出文本整体显示宽度</summary>
