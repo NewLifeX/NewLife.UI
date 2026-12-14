@@ -131,9 +131,26 @@ public sealed class Win32Window : IDisposable
         // 高 DPI 下 CreateWindowEx 的宽高参数、AdjustWindowRectEx 的换算规则并不一致，
         // 推算值会和真实客户区差一圈，帧与窗口对不上时只能看到未绘制的黑色
         UpdateScaling();
+        // CreateWindowEx 传的是外形尺寸；它会把非客户区（标题栏与边框）从客户区扣掉，
+        // 150% DPI 下 560×640 变成 818×904（少约 3%）。建窗后按客户区与外形矩形的真实差值补偿，
+        // 让客户区在任意 DPI 下都等于所请求的逻辑尺寸（设计稿 560×640）
+        var desiredClientWidth = Math.Max(1, (Int32)Math.Round(ClientSize.Width * Scaling));
+        var desiredClientHeight = Math.Max(1, (Int32)Math.Round(ClientSize.Height * Scaling));
+        NativeMethods.GetWindowRect(_handle, out var initialWindowRect);
         NativeMethods.GetClientRect(_handle, out var clientRect);
         var clientWidth = clientRect.Right - clientRect.Left;
         var clientHeight = clientRect.Bottom - clientRect.Top;
+        var frameWidth = initialWindowRect.Right - initialWindowRect.Left - clientWidth;
+        var frameHeight = initialWindowRect.Bottom - initialWindowRect.Top - clientHeight;
+        if ((clientWidth != desiredClientWidth || clientHeight != desiredClientHeight) && clientWidth > 0 && clientHeight > 0)
+        {
+            NativeMethods.SetWindowPos(_handle, IntPtr.Zero, 0, 0,
+                desiredClientWidth + Math.Max(0, frameWidth), desiredClientHeight + Math.Max(0, frameHeight),
+                WindowStyles.SWP_NOMOVE | WindowStyles.SWP_NOZORDER | WindowStyles.SWP_NOACTIVATE);
+            NativeMethods.GetClientRect(_handle, out clientRect);
+            clientWidth = clientRect.Right - clientRect.Left;
+            clientHeight = clientRect.Bottom - clientRect.Top;
+        }
         if (clientWidth > 0 && clientHeight > 0)
             ClientSize = new Layout.UiSize(clientWidth / Scaling, clientHeight / Scaling);
 

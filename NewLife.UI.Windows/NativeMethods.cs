@@ -100,6 +100,15 @@ public static class WindowStyles
 
     /// <summary>重绘区域立即更新标志</summary>
     public const UInt32 RDW_UPDATENOW = 0x0100;
+
+    /// <summary>SetWindowPos：保持位置不变</summary>
+    public const UInt32 SWP_NOMOVE = 0x0002;
+
+    /// <summary>SetWindowPos：不改变 Z 序号</summary>
+    public const UInt32 SWP_NOZORDER = 0x0004;
+
+    /// <summary>SetWindowPos：不激活窗口</summary>
+    public const UInt32 SWP_NOACTIVATE = 0x0010;
 }
 
 /// <summary>Windows 平台后端：消息循环、窗口过程与常用 P/Invoke 声明。

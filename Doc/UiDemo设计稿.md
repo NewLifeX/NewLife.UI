@@ -72,7 +72,7 @@
 |---|---|---|
 | 进程 DPI 感知 | 必须在建窗前设置 Per-Monitor V2；失败时按线程再设一次 | `WindowsCapabilities.EnsureDpiAwareness()`，`Program.Main` 首行调用 |
 | 布局坐标 | 统一逻辑像素，绘制时乘设备缩放 | `UiCompositor` / `Control.Measure` |
-| 新建窗口尺寸 | 按真实 DPI 换算，再用 `GetClientRect` 取实际客户区，不靠推算 | `Win32Window.Create()` |
+| 新建窗口尺寸 | 按真实 DPI 换算后，用 `GetWindowRect - GetClientRect` 实测非客户区边框厚度并 `SetWindowPos` 补偿，使客户区在任意 DPI 下精确等于请求的逻辑尺寸（150% 时精确 840×960，此前为 818×904 少约 3%） | `Win32Window.Create()` |
 | 最小客户区 | 560×640 下最小 480×520；按当前 DPI 与边框换算为最小外形尺寸 | `Win32Window` 的 `WM_GETMINMAXINFO` |
 | 跨屏拖动 | `WM_DPICHANGED` 时重设缩放 + 重排，统计块与状态栏同步显示 | `Win32Window` → `WindowsDemo` |
 | 字号缩放 | 主题提供 `FontScale` / `ScaleFont()`，绘制统一用缩放后的字号 | `UiTheme` / `UiCompositor` |
