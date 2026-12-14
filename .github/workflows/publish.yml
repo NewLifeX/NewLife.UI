@@ -49,29 +49,80 @@ jobs:
         }
         "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
         Write-Host "版本后缀 = $version"
+    # 基础 .NET SDK 不含 Android/iOS/MacCatalyst 工作负载；macOS 工程只在宿主平台可用时才包含 Apple 目标。
     - name: Install platform workloads
-      run: dotnet workload install android ios maccatalyst
-    - name: Restore
-      run: dotnet restore NewLife.UI.slnx
-    - name: Pack
+      shell: pwsh
       run: |
-        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI/NewLife.UI.csproj
-        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Windows/NewLife.UI.Windows.csproj
-        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Linux/NewLife.UI.Linux.csproj
-        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Desktop/NewLife.UI.Desktop.csproj
-        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.macOS/NewLife.UI.macOS.csproj
-        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.Android/NewLife.UI.Android.csproj
-        dotnet pack --no-restore --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.UI.iOS/NewLife.UI.iOS.csproj
+        if ($env:GITHUB_REF_TYPE -ne 'tag' -and -not $env:VERSION) { throw '缺少 VERSION' }
+        dotnet workload install android ios maccatalyst
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Restore
+      shell: pwsh
+      run: |
+        for ($i = 0; $i -lt 3; $i++) {
+          dotnet restore NewLife.UI.slnx
+          if ($LASTEXITCODE -eq 0) { break }
+          if ($i -eq 2) { exit $LASTEXITCODE }
+          Start-Sleep -Seconds (10 * ($i + 1))
+        }
+    - name: Pack
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $out = Join-Path $env:GITHUB_WORKSPACE 'out'
+        New-Item -ItemType Directory -Force -Path $out | Out-Null
+        $projects = @(
+          'NewLife.UI/NewLife.UI.csproj',
+          'NewLife.UI.Windows/NewLife.UI.Windows.csproj',
+          'NewLife.UI.Linux/NewLife.UI.Linux.csproj',
+          'NewLife.UI.Desktop/NewLife.UI.Desktop.csproj',
+          'NewLife.UI.macOS/NewLife.UI.macOS.csproj',
+          'NewLife.UI.Android/NewLife.UI.Android.csproj',
+          'NewLife.UI.iOS/NewLife.UI.iOS.csproj'
+        )
+        foreach ($project in $projects) {
+          # 平台 TFM 只在对应宿主与工作负载具备时启用；Android 包与 iOS/macOS 的托管元包在 Windows 上也应产出。
+            dotnet pack $project --no-restore --version-suffix $env:VERSION -c Release --include-symbols --include-source -o $out --nologo
+          if ($LASTEXITCODE -ne 0) { throw "dotnet pack $project exited with $LASTEXITCODE" }
+        }
+        # 平台 SDK（Android/iOS/MacCatalyst）可能把 Pack 输出写到工程目录；把它们收集到根目录后再校验。
+        $carry = Join-Path $env:RUNNER_TEMP 'nuget-carried'
+        New-Item -ItemType Directory -Force -Path $carry | Out-Null
+        foreach ($dir in @($out) + @(Get-ChildItem -Path NewLife.UI* -Directory | ForEach-Object { Join-Path $_.FullName 'out' } | Where-Object { Test-Path -LiteralPath $_ })) {
+          foreach ($file in Get-ChildItem -LiteralPath $dir -Filter '*.nupkg' -File) {
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $carry $file.Name) -Force
+            Remove-Item -LiteralPath $file.FullName -Force
+          }
+        }
+        foreach ($file in Get-ChildItem -LiteralPath $carry -Filter '*.nupkg' -File) {
+          $copy = Join-Path $out $file.Name
+          if (-not (Test-Path -LiteralPath $copy)) {
+            Copy-Item -LiteralPath $file.FullName -Destination $copy
+          }
+        }
     - name: Verify package matrix
       shell: pwsh
       run: |
+        $ErrorActionPreference = 'Stop'
         $expected = @('NewLife.UI', 'NewLife.UI.Windows', 'NewLife.UI.Linux', 'NewLife.UI.Desktop', 'NewLife.UI.macOS', 'NewLife.UI.Android', 'NewLife.UI.iOS')
-        $packages = Get-ChildItem out/*.nupkg | ForEach-Object { $_.Name -replace '\.\d[\d.]*\.nupkg$', '' }
-        $missing = $expected | Where-Object { $_ -notin $packages }
-        Write-Host "打包产物：$($packages -join ', ')"
-        if ($missing) {
-          Write-Error "缺少包：$($missing -join ', ')"
-          exit 1
+        $files = @(Get-ChildItem out -Filter '*.nupkg' -File)
+        $missing = @()
+        foreach ($id in $expected) {
+          $file = $files | Where-Object { $_.Name.StartsWith("$id.1.0.{0}" -f $env:VERSION, [StringComparison]::Ordinal) -or $_.Name.StartsWith("$id.1.0.$($env:VERSION)-", [StringComparison]::Ordinal) } | Select-Object -First 1
+          if (-not $file) { $missing += $id }
+        }
+        Write-Host "打包产物：$($files.Name -join ', ')"
+        if ($missing) { throw "缺少包：$($missing -join ', ')" }
+        foreach ($file in $files) {
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+          try {
+            $entries = @($zip.Entries | ForEach-Object { $_.FullName })
+            if ($entries -notcontains 'README.nuget.md') { throw "$($file.Name) 缺少 README.nuget.md" }
+            if ($entries | Where-Object { $_ -match '(^|/)README\.md$' }) { throw "$($file.Name) 误带未生成的 README.md" }
+          } finally {
+            $zip.Dispose()
+          }
         }
     - name: Package consumer smoke
       shell: pwsh
@@ -108,17 +159,38 @@ jobs:
         dotnet run -c Release --nologo
     - name: Publish to GitHub Packages
       id: ghpackages
-      continue-on-error: true
-      run: dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
+      shell: pwsh
+      run: |
+        $files = @(Get-ChildItem -LiteralPath out -Filter '*.nupkg' -File)
+        if ($files.Count -eq 0) { throw 'out/ 中没有待发布的 nupkg' }
+        foreach ($file in $files) {
+          dotnet nuget push $file.FullName --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key $env:GITHUB_TOKEN
+          if ($LASTEXITCODE -ne 0) { throw "推送 $($file.Name) 到 GitHub Packages 失败" }
+        }
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
     - name: NuGet login (OIDC)
       id: nuget-login
       continue-on-error: true
       uses: NuGet/login@v1
       with:
-        user: BigStone
+        # nuget.org 策略创建者的登录名（不是组织名）；默认用本仓库发布账号。
+        user: ${{ secrets.NUGET_USER || 'BigStone' }}
     - name: Publish to NuGet.org
       id: nuget
-      run: dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY || secrets.nugetKey }}
+      shell: pwsh
+      run: |
+        $apiKey = $env:NUGET_OIDC_API_KEY
+        if (-not $apiKey) { $apiKey = $env:NUGET_API_KEY }
+        if (-not $apiKey) { throw 'NuGet.org 发布凭据缺失：使用 NuGet Trusted Publishing 或配置 NUGET_API_KEY Secret' }
+        $files = @(Get-ChildItem -LiteralPath out -Filter '*.nupkg' -File)
+        foreach ($file in $files) {
+          dotnet nuget push $file.FullName --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key $apiKey
+          if ($LASTEXITCODE -ne 0) { throw "推送 $($file.Name) 到 NuGet.org 失败" }
+        }
+      env:
+        NUGET_OIDC_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        NUGET_API_KEY: ${{ secrets.nugetKey }}
     - name: Create GitHub Release
       id: release
       if: startsWith(github.ref, 'refs/tags/')

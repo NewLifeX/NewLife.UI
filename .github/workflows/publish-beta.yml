@@ -30,24 +30,58 @@ jobs:
           8.x
           10.x
     - name: Restore
+      shell: pwsh
       run: |
-        dotnet restore NewLife.UI/NewLife.UI.csproj
-        dotnet restore NewLife.UI.Windows/NewLife.UI.Windows.csproj
-        dotnet restore NewLife.UI.Linux/NewLife.UI.Linux.csproj
+        foreach ($project in @('NewLife.UI/NewLife.UI.csproj', 'NewLife.UI.Windows/NewLife.UI.Windows.csproj', 'NewLife.UI.Linux/NewLife.UI.Linux.csproj')) {
+          dotnet restore $project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
     - name: Pack beta
       shell: pwsh
       run: |
+        $ErrorActionPreference = 'Stop'
         $suffix = (Get-Date).ToUniversalTime().AddHours(8).ToString('yyyy.MMdd-HHmm') + '-beta'
-        dotnet pack --no-restore --version-suffix $suffix -c Release -o out NewLife.UI/NewLife.UI.csproj
-        dotnet pack --no-restore --version-suffix $suffix -c Release -o out NewLife.UI.Windows/NewLife.UI.Windows.csproj
-        dotnet pack --no-restore --version-suffix $suffix -c Release -o out NewLife.UI.Linux/NewLife.UI.Linux.csproj
+        $out = Join-Path $env:GITHUB_WORKSPACE 'out'
+        New-Item -ItemType Directory -Force -Path $out | Out-Null
+        foreach ($project in @('NewLife.UI/NewLife.UI.csproj', 'NewLife.UI.Windows/NewLife.UI.Windows.csproj', 'NewLife.UI.Linux/NewLife.UI.Linux.csproj')) {
+          dotnet pack $project --no-restore --version-suffix $suffix -c Release -o $out --nologo
+          if ($LASTEXITCODE -ne 0) { throw "dotnet pack $project exited with $LASTEXITCODE" }
+        }
+        $expected = @('NewLife.UI', 'NewLife.UI.Windows', 'NewLife.UI.Linux')
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        foreach ($name in $expected) {
+          $file = Get-ChildItem -LiteralPath $out -Filter "$name.*.nupkg" -File | Select-Object -First 1
+          if (-not $file) { throw "缺少预发布包：$name" }
+          $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+          try {
+            $entries = @($zip.Entries | ForEach-Object { $_.FullName })
+            if ($entries -notcontains 'README.nuget.md') { throw "$($file.Name) 缺少 README.nuget.md" }
+            if (-not ($entries -match '^lib/')) { throw "$($file.Name) 没有编译产物" }
+          } finally { $zip.Dispose() }
+        }
     - name: NuGet login (OIDC)
       id: nuget-login
       continue-on-error: true
       uses: NuGet/login@v1
       with:
-        user: BigStone
+        # nuget.org 策略创建者的登录名（不是组织名）；默认用本仓库发布账号。
+        user: ${{ secrets.NUGET_USER || 'BigStone' }}
     - name: Publish
+      shell: pwsh
       run: |
-        dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
-        dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY || secrets.nugetKey }}
+        $packages = @(Get-ChildItem -LiteralPath out -Filter '*.nupkg' -File)
+        if ($packages.Count -eq 0) { throw 'out/ 中没有待发布的 nupkg' }
+        foreach ($package in $packages) {
+          dotnet nuget push $package.FullName --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key $env:GITHUB_TOKEN
+          if ($LASTEXITCODE -ne 0) { throw "推送 $($package.Name) 到 GitHub Packages 失败" }
+        }
+        $apiKey = "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
+        if (-not $apiKey) { $apiKey = $env:NUGET_API_KEY }
+        if (-not $apiKey) { throw 'NuGet.org 发布凭据缺失：使用 NuGet Trusted Publishing 或配置 NUGET_API_KEY Secret' }
+        foreach ($package in $packages) {
+          dotnet nuget push $package.FullName --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key $apiKey
+          if ($LASTEXITCODE -ne 0) { throw "推送 $($package.Name) 到 NuGet.org 失败" }
+        }
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        NUGET_API_KEY: ${{ secrets.nugetKey }}
