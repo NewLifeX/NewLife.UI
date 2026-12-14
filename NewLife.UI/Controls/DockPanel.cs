@@ -108,7 +108,9 @@ public class DockPanel : Panel
                     height = Math.Max(height, size.Height);
                     break;
                 default:
-                    // Fill 元素吃掉按停靠边切分后的剩余空间，自身尺寸不额外撑大面板
+                    // Fill 元素吃掉按停靠边切分后的剩余空间；可用高度无限（例如随内容撑开的页头）时，
+                    // Fill 子元素的期望高度必须计入，否则页头只剩按钮高度，文字溢出盖到卡片上
+                    if (available.IsHeightInfinite) height = Math.Max(height, size.Height);
                     break;
             }
         }

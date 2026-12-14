@@ -87,9 +87,25 @@ public sealed class UiCompositor
         try
         {
             DrawSelf(element, x, y);
-            foreach (var child in element.Children) DrawElement(child, x, y);
-            // 子元素绘制完后在面板最上层补画窗格分隔线，避免被子元素覆盖
-            if (element is DockPanel overlayPanel) DrawChromeDividers(overlayPanel, x, y);
+            if (element is DockPanel dock)
+            {
+                // 停靠窗格先画 Fill 内容，再画固定边条（标题栏/状态栏），让内容溢出时由边条覆盖，
+                // 呈现与设计稿一致的“正文视口到状态栏上沿结束”效果
+                foreach (var child in dock.Children)
+                {
+                    if (child is Control { Dock: UiDock.Fill }) DrawElement(child, x, y);
+                }
+                foreach (var child in dock.Children)
+                {
+                    if (child is not Control { Dock: UiDock.Fill }) DrawElement(child, x, y);
+                }
+                // 子元素绘制完后在面板最上层补画窗格分隔线，避免被子元素覆盖
+                DrawChromeDividers(dock, x, y);
+            }
+            else
+            {
+                foreach (var child in element.Children) DrawElement(child, x, y);
+            }
         }
         finally
         {
@@ -370,7 +386,7 @@ public sealed class UiCompositor
         }
         if (current.Length > 0) lines.Add(current.ToString());
 
-        var lineHeight = fontSize * 1.25;
+        var lineHeight = fontSize * 1.5;
         for (var i = 0; i < lines.Count; i++)
         {
             var layout = RenderTextLayout.Create(lines[i], fonts, Single.MaxValue, RenderTextAlignment.Left);

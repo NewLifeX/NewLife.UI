@@ -186,7 +186,9 @@ public static class UiFontProbe
             RenderFont? chosen = null;
             for (var i = 0; i < faces; i++)
             {
-                var font = UiFontLibrary.LoadFace(path, i, size, bold);
+                // 粗体字面（如 msyhbd.ttc）本身已有粗字形，再叠加合成加粗会明显发黑，与设计稿 600 字重不符
+                var isBoldFace = Path.GetFileName(path).Contains("bd", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).Contains("bold", StringComparison.OrdinalIgnoreCase);
+                var font = UiFontLibrary.LoadFace(path, i, size, bold && !isBoldFace);
                 if (font == null) continue;
                 if (chosen == null) chosen = font;
                 if (font.Font.FamilyName == "Microsoft YaHei UI") { chosen = font; break; }

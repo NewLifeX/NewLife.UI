@@ -333,6 +333,59 @@ public class UiFluentTests
     }
 
     [Fact]
+    [DisplayName("无限高度下停靠面板计入 Fill 子元素高度，页头不塌陷")]
+    public void DockPanel_InfiniteHeight_IncludesFillChildHeight()
+    {
+        var head = new DockPanel { Spacing = 12 };
+        var text = new StackPanel { Spacing = 2, StretchChildren = true };
+        text.Children.Add(new Label { Text = "统一样例", FontSize = 22, FontWeight = 600 });
+        text.Children.Add(new Label { Text = "说明文字", FontSize = 13, Wrap = true });
+        var button = new Button { Content = "◐ 深色主题", MinHeight = 34, FontSize = 13, Width = 98, Dock = UiDock.Right };
+        head.Children.Add(button);
+        text.Dock = UiDock.Fill;
+        head.Children.Add(text);
+
+        var size = head.Measure(new UiSize(336, Double.PositiveInfinity));
+
+        Assert.True(size.Height > 34, $"height={size.Height}");
+        Assert.True(size.Height >= text.DesiredSize.Height);
+    }
+
+    [Fact]
+    [DisplayName("停靠面板溢出的正文由状态栏覆盖，不压在状态栏上")]
+    public void DockPanel_DrawsChromeAfterFillContent()
+    {
+        var root = new DockPanel();
+        var status = new StackPanel { Dock = UiDock.Bottom, Height = 20, Background = ImageColor.FromRgb(255, 255, 255) };
+        var fill = new Panel { Dock = UiDock.Fill, Background = ImageColor.FromRgb(0, 0, 0) };
+        var overflow = new Label { Text = "", Height = 100, Background = ImageColor.FromRgb(0, 0, 255) };
+        fill.Children.Add(overflow);
+        root.Children.Add(status);
+        root.Children.Add(fill);
+
+        var frame = Render(root, 100, 100, UiTheme.CreateLight());
+
+        Assert.Equal(ImageColor.FromRgb(0, 0, 255), PixelAt(frame, 10, 50));
+        Assert.Equal(ImageColor.FromRgb(255, 255, 255), PixelAt(frame, 10, 90));
+    }
+
+    [Fact]
+    [DisplayName("粗体字面文件已含粗字形时不叠加合成加粗")]
+    public void BoldFaceFile_DoesNotSynthesizeBoldTwice()
+    {
+        var path = @"C:\Windows\Fonts\msyhbd.ttc";
+        if (!File.Exists(path)) return;
+
+        var bold = UiFontProbe.Load([path], 14, null, bold: true);
+        var regularSynthetic = UiFontProbe.Load([@"C:\Windows\Fonts\msyh.ttc"], 14, null, bold: true);
+
+        Assert.NotNull(bold);
+        Assert.NotNull(regularSynthetic);
+        Assert.False(bold!.DefaultFont.Bold);
+        Assert.True(regularSynthetic!.DefaultFont.Bold);
+    }
+
+    [Fact]
     [DisplayName("TTC 字体集合优先使用微软雅黑 UI 面")]
     public void FontProbe_PrefersYaHeiUiFace()
     {

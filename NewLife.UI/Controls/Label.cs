@@ -90,7 +90,7 @@ public class Label : Control
     public Boolean Wrap { get; set; }
 
     /// <summary>行高倍数，用于换行后的高度估算与基线对齐</summary>
-    public Double LineHeight { get; set; } = 1.25;
+    public Double LineHeight { get; set; } = 1.5;
 
     /// <summary>字号，单位逻辑像素</summary>
     public Double FontSize { get; set; } = 14;

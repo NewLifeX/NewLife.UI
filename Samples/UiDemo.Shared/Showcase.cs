@@ -156,6 +156,7 @@ public sealed class Showcase
             Spacing = 2,
             Padding = new UiThickness(10, 16, 10, 16),
             Background = theme.Subtle,
+            StretchChildren = true,
         };
         _sidebars.Add(sidebar);
 
@@ -210,7 +211,7 @@ public sealed class Showcase
             Width = 16,
             Height = 16,
             CornerRadius = 4,
-            Background = active ? theme.AccentForeground : theme.Border,
+            Background = active ? ImageColor.FromArgb(0xCC, 255, 255, 255) : theme.Border,
             Margin = new UiThickness(0, 2, 0, 2),
         });
         var label = new Label
@@ -245,7 +246,7 @@ public sealed class Showcase
         headText.Children.Add(new Label { Text = "同一棵界面树，Windows / Linux / macOS 渲染相同画面", FontSize = 13, Foreground = theme.MutedForeground, Wrap = true });
 
         ThemeButton = new Button { Content = "◐ 深色主题", Variant = UiButtonVariant.Secondary, MinHeight = 34, CornerRadius = 8, FontSize = 13, Width = 98 };
-        var head = new DockPanel { Spacing = 12, Height = 69 };
+        var head = new DockPanel { Spacing = 12 };
         ThemeButton.Dock = UiDock.Right;
         head.Children.Add(ThemeButton);
         headText.Dock = UiDock.Fill;
@@ -318,6 +319,7 @@ public sealed class Showcase
             CornerRadius = 8,
             BorderBrush = theme.Divider,
             BorderThickness = 1,
+            Height = 97,
             Grow = 1,
         };
         _stats.Add(block);
