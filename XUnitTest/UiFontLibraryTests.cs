@@ -63,7 +63,8 @@ public class FontLibraryTests
     {
         Assert.Null(UiFontLibrary.LoadFace(@"Z:\nonexistent.ttf", 0, 14));
 
-        // 面序号越界时回落到第 0 面，因此仍返回可用字体而不是 null
-        Assert.NotNull(UiFontLibrary.LoadFace(@"C:\Windows\Fonts\arial.ttf", 99, 14));
+        // 面序号越界时回落到第 0 面，因此仍返回可用字体而不是 null；系统字体仅 Windows 提供此绝对路径
+        var path = @"C:\Windows\Fonts\arial.ttf";
+        if (File.Exists(path)) Assert.NotNull(UiFontLibrary.LoadFace(path, 99, 14));
     }
 }
