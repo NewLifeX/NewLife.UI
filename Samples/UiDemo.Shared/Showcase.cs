@@ -115,13 +115,13 @@ public sealed class Showcase
             Orientation = UiOrientation.Horizontal,
             Spacing = 8,
             Height = TitleHeight,
-            Padding = new UiThickness(12, 4, 8, 4),
+            Padding = new UiThickness(12, 0, 8, 0),
             Background = theme.Surface,
         };
         _titleSurfaces.Add(bar);
 
         // 品牌方块：强调色圆角块，用自绘背景代替图标资源
-        var dot = new Label { Text = "", Width = 16, Height = 16, Background = theme.Accent, CornerRadius = 4, Margin = new UiThickness(0, 6, 0, 6) };
+        var dot = new Label { Text = "", Width = 16, Height = 16, Background = theme.Accent, CornerRadius = 4, Margin = new UiThickness(0, 10, 0, 10) };
         _accentBlocks.Add(dot);
         bar.Children.Add(dot);
         bar.Children.Add(new Label { Text = "NewLife.UI 统一样例", FontSize = 12, FontWeight = 600, Margin = new UiThickness(0, 9, 0, 9) });
