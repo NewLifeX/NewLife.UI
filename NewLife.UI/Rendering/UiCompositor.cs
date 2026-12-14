@@ -311,13 +311,12 @@ public sealed class UiCompositor
                 else if (control.Dock == UiDock.Bottom)
                     DrawSurface(cx, cy, child.Bounds.Width, 1, _theme.Divider);
             }
-            return;
         }
-        if (panel.Dock == UiDock.Fill)
+        else if (panel.Dock == UiDock.Fill)
         {
             foreach (var child in panel.Children)
             {
-                if (child is Control { Dock: UiDock.Left } control && child.IsRenderVisible && child.Bounds.Width > 0 && child.Bounds.Height > 0)
+                if (child is Control { Dock: UiDock.Left } && child.IsRenderVisible && child.Bounds.Width > 0 && child.Bounds.Height > 0)
                     DrawSurface(x + child.Bounds.X + child.Bounds.Width - 1, y + child.Bounds.Y, 1, child.Bounds.Height, _theme.Divider);
             }
         }

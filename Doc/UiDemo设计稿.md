@@ -63,6 +63,7 @@
 - 控件高度：按钮 34、列表项 34、文本框 34、标题栏 36、状态栏 30；圆角 8（按钮/输入框）、12（卡片）、4/6（小图标与徽标）。
 - 字体：跟随系统（`UiFontProbe.Detect()` 探测），不打包字体文件。Windows 优先 Segoe UI，其次 Microsoft YaHei UI；`msyh.ttc` 按面加载，优先取 Microsoft YaHei UI 面（第 2 面）。
 - 字重：标题、数字与选中导航项 600，正文与辅助文字 400。`UiTheme.EnsureFonts()` 同时探测常规与粗体字面（Imaging 合成加粗），无粗体字面时退回常规。
+- 字号：`UiTheme.FontsAt(size, bold)` 按逻辑字号缓存 `RenderFontCollection`（重建成对应像素尺寸的 `RenderFont` 包装），避免 22px 标题或 20px 统计数字误用 14px 基准字面导致全窗文字尺寸相同。
 
 ## 4. 高 DPI 与 DPI 感知
 

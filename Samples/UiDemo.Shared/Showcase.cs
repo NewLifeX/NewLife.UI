@@ -196,7 +196,7 @@ public sealed class Showcase
 
     private Control BuildNavItem(UiTheme theme, String text, Boolean active)
     {
-        var item = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Height = 36, Padding = new UiThickness(10, 10, 10, 10), CornerRadius = 8 };
+        var item = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Height = 36, Padding = new UiThickness(10, 4, 10, 4), CornerRadius = 8 };
         if (active)
         {
             item.Background = theme.Accent;
@@ -435,7 +435,7 @@ public sealed class Showcase
 
         var badge = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 6, Height = 20, Padding = new UiThickness(8, 3, 8, 3), CornerRadius = 10, Background = theme.SuccessSoft };
         _badges.Add(badge);
-        var dot = new Label { Text = "", Width = 6, Height = 6, CornerRadius = 3, Background = theme.Success, Margin = new UiThickness(0, 7, 0, 7) };
+        var dot = new Label { Text = "", Width = 6, Height = 6, CornerRadius = 3, Background = theme.Success, Margin = new UiThickness(0, 4, 0, 4) };
         _successes.Add(dot);
         badge.Children.Add(dot);
         var badgeText = new Label { Text = "DPI 感知已启用", FontSize = 11, Foreground = theme.Success, Margin = new UiThickness(0, 0, 0, 0) };
