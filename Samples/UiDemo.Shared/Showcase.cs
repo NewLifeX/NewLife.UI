@@ -246,7 +246,7 @@ public sealed class Showcase
         headText.Children.Add(new Label { Text = "统一样例", FontSize = 22, FontWeight = 600 });
         headText.Children.Add(new Label { Text = "同一棵界面树，Windows / Linux / macOS 渲染相同画面", FontSize = 13, Foreground = theme.MutedForeground, Wrap = true });
 
-        ThemeButton = new Button { Content = "◐ 深色主题", Variant = UiButtonVariant.Secondary, MinHeight = 34, CornerRadius = 8, FontSize = 13, Width = 98 };
+        ThemeButton = new Button { Content = "◐ 深色\n主题", Variant = UiButtonVariant.Secondary, MinHeight = 34, CornerRadius = 8, FontSize = 13, Width = 81 };
         var head = new DockPanel { Spacing = 12 };
         ThemeButton.Dock = UiDock.Right;
         head.Children.Add(ThemeButton);
@@ -491,7 +491,7 @@ public sealed class Showcase
     {
         var theme = CurrentTheme();
         theme.EnsureFonts();
-        if (ThemeButton != null) ThemeButton.Content = IsDark ? "☀ 浅色主题" : "◐ 深色主题";
+        if (ThemeButton != null) ThemeButton.Content = IsDark ? "☀ 浅色\n主题" : "◐ 深色\n主题";
         SyncScaling();
         ApplyTheme(theme);
         return theme;
