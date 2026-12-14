@@ -190,4 +190,76 @@ public class UiFluentTests
         Assert.Equal(34, box.MinHeight);
         Assert.Equal(34, box.Measure(new UiSize(200, 200)).Height);
     }
+
+    [Fact]
+    [DisplayName("横向堆叠里 Spacer 吃掉剩余宽度，行尾按钮贴右可见")]
+    public void Spacer_ExpandsToFillRemainingWidth()
+    {
+        var row = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 12 };
+        var left = new Label { Text = "标题", Width = 100, Height = 30 };
+        var spacer = new Spacer { Grow = 1 };
+        var right = new Button { Content = "按钮", MinHeight = 34 };
+        row.Children.Add(left);
+        row.Children.Add(spacer);
+        row.Children.Add(right);
+
+        row.Measure(new UiSize(400, 60));
+        row.Arrange(new UiRect(0, 0, 400, 60));
+
+        Assert.Equal(100, left.Bounds.Width);
+        Assert.Equal(0, left.Bounds.X);
+        Assert.Equal(400 - right.Bounds.Width, right.Bounds.X);
+        Assert.True(spacer.Bounds.Width > 0);
+        Assert.Equal(400, left.Bounds.Width + spacer.Bounds.Width + right.Bounds.Width + 12 * 2);
+    }
+
+    [Fact]
+    [DisplayName("新建的 Spacer 默认带拉伸权重，不会只占 0 宽")]
+    public void Spacer_DefaultsToGrowing()
+    {
+        var spacer = new Spacer();
+
+        Assert.Equal(1, spacer.Grow);
+    }
+
+    [Fact]
+    [DisplayName("面板卡片把内层铺满，字段名与输入框不再缩成内容宽")]
+    public void PanelCard_StretchesInnerToFullWidth()
+    {
+        var card = new Panel { Padding = new UiThickness(16) };
+        var inner = new StackPanel { Spacing = 12, StretchChildren = true };
+        var field = new Label { Text = "显示名称", FontSize = 12 };
+        inner.Children.Add(field);
+        card.Children.Add(inner);
+
+        card.Measure(new UiSize(300, 300));
+        card.Arrange(new UiRect(0, 0, 300, 300));
+
+        Assert.Equal(300 - 32, inner.Bounds.Width);
+        Assert.Equal(300 - 32, field.Bounds.Width);
+    }
+
+    [Fact]
+    [DisplayName("标签按内容贴左绘制，不随整行宽度居中")]
+    public void Label_IsLeftAlignedWithinFullWidth()
+    {
+        var theme = CreateTheme();
+        var label = new Label { Text = "显示名称", FontSize = 12, Foreground = ImageColor.FromRgb(0, 0, 0), Background = ImageColor.FromRgb(255, 255, 255) };
+        var root = new Panel { Width = 200, Height = 30 };
+        root.Children.Add(label);
+        // 背景铺满整行时文字仍从左侧起笔：最左侧像素列应出现文字笔画，而不是整行空白
+        var frame = Render(root, 200, 40, theme);
+
+        var leftBandHasInk = false;
+        for (var y = 0; y < 30 && !leftBandHasInk; y++)
+        {
+            for (var x = 0; x < 20; x++)
+            {
+                var pixel = PixelAt(frame, x, y);
+                if (pixel.R < 200) { leftBandHasInk = true; break; }
+            }
+        }
+
+        Assert.True(leftBandHasInk);
+    }
 }

@@ -27,8 +27,8 @@ public class Label : Control
         var width = 0d;
         foreach (var c in Text) width += c > 0x2E80 ? size : size * 0.5;
 
-        // 粗体字形的步进略宽（合成加粗按描边外扩），按 4% 预留以免文字被裁掉
-        if (IsBold) width *= 1.04;
+        // 粗体字面（600）的 CJK 字形实测比常规字面宽约 8%，按 4% 预留会把"统一样例"末字裁掉
+        if (IsBold) width *= 1.08;
 
         // 自绘背景时补上左右留白，避免文字贴着边框
         if (Background != null) width += Padding.Horizontal > 0 ? Padding.Horizontal : size;
@@ -39,7 +39,8 @@ public class Label : Control
             return new Layout.UiSize(available.Width, size * LineHeight * lines);
         }
 
-        return new Layout.UiSize(Math.Min(width, available.Width), size * LineHeight);
+        // 可用宽度为正才做上限裁剪：宿主测量时给的无限宽（PositiveInfinity）不能让 Math.Min 把宽度压成 0
+        return new Layout.UiSize(available.Width > 0 ? Math.Min(width, available.Width) : width, size * LineHeight);
     }
 
     /// <summary>按字符宽度逐字断行，返回行高为字号倍数的行数</summary>

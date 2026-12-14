@@ -102,57 +102,23 @@ public class StackPanel : Panel
         }
         if (sizes.Count > 1) used += Spacing * (sizes.Count - 1);
 
-        // 存在 Grow 元素时，剩余空间按权重重新分配：先按主轴内容尺寸扣减被 Grow 元素占用的部分，
-        // 避免"内容宽 + 权重份额"超出行宽后被裁剪
-        if (hasGrow && extent > 0)
-        {
-            var content = 0d;
-            var growCount = 0;
-            foreach (var (control, size) in sizes)
-            {
-                if (control.Grow > 0) growCount++;
-                else content += size;
-            }
-            if (growCount > 0 && !Double.IsInfinity(extent))
-            {
-                var free = Math.Max(0, extent - content - (sizes.Count - 1) * Spacing);
-                var next = new List<(Control Control, Double Size)>(sizes.Count);
-                foreach (var (control, size) in sizes)
-                {
-                    next.Add(control.Grow > 0 ? (control, free * Math.Max(0, control.Grow) / grow) : (control, size));
-                }
-                sizes = next;
-                used = 0;
-                foreach (var (_, size) in sizes) used += size;
-                if (sizes.Count > 1) used += Spacing * (sizes.Count - 1);
-            }
-        }
+        // 剩余空间 = 总长度 - 所有子元素的内容尺寸 - 间距；每个 Grow 子元素在自己内容尺寸之上
+        // 按权重再分一份（原有的分配语义，测试有覆盖）。Spacer 等内容为 0 的元素靠这份份额撑开
+        var spare = grow > 0 && extent > 0 && !Double.IsInfinity(extent) ? Math.Max(0, extent - used) : 0;
 
-        var spare = grow > 0 ? Math.Max(0, extent - used) : 0;
         var offset = 0d;
-
-        // 可增长的子元素再多分一份剩余空间：主轴默认按内容尺寸（Auto），
-        // 只有 Grow>0 的元素才瓜分剩余，侧栏竖直方向不再被平均拉高
-        var growers = 0;
-        foreach (var (control, _) in sizes) if (control.Grow > 0) growers++;
-
         foreach (var (control, size) in sizes)
         {
-            var extra = 0d;
-            if (grow > 0 && control.Grow > 0 && growers > 0)
-            {
-                // 已有 Grow 元素时按权重均分剩余空间；没有 Grow 元素时把全部剩余给唯一的 Spacer，
-                // 保证它能把上下两组内容顶到容器两端，而不是各占一半留下空档
-                extra = spare * (growers > 1 ? Math.Max(0, control.Grow) / grow : 1);
-            }
-            var length = size + extra;
+            var length = control.Grow > 0 && grow > 0 ? size + spare * Math.Max(0, control.Grow) / grow : size;
 
             // 交叉轴不强制拉伸，保留子元素在 Measure 阶段确定的尺寸；
             // 否则标签等按内容定高的控件会被撑满整行，行高被内容撑开时文字看起来像被压扁
             if (horizontal)
             {
                 // 横排时高度按父级给出的高度排布（侧栏要把高度拉满），宽度按内容或 Grow 分配。
-                // 关闭拉伸时子元素保持自身高度，避免固定高 36 的标题栏行被带高
+                // 关闭拉伸时子元素保持自身高度，避免固定高 36 的标题栏行被带高。
+                // 默认交叉轴不拉伸，只有 StretchChildren 或 Grow 子元素铺满整行：
+                // 行尾按钮若被带成整行高，会把同行内容全部撑到窗口外
                 var height = StretchChildren || control.Grow > 0 ? rect.Height
                     : control.DesiredSize.Height > 0 ? control.DesiredSize.Height : rect.Height;
                 control.Arrange(new Layout.UiRect(baseX + offset, baseY, length, height));
@@ -163,7 +129,7 @@ public class StackPanel : Panel
                 // 交叉轴（宽度）按父级给出的宽度排布：标签、卡片等容器需要铺满整行，
                 // 只取 DesiredSize 会让它们缩在左上角，与设计稿的整行卡片不符；
                 // 主轴按内容高度排布，只有 Grow 子元素才吃掉剩余空间。
-                // 关闭拉伸时按各自测量宽度排布，用于行内小块的尺寸自适应布局
+                // 关闭拉伸时是 Start 对齐：按内容宽贴左，不铺满也不居中
                 var width = StretchChildren ? rect.Width
                     : control.DesiredSize.Width > 0 ? Math.Min(control.DesiredSize.Width, rect.Width) : rect.Width;
                 control.Arrange(new Layout.UiRect(baseX, baseY + offset, width, length));

@@ -121,7 +121,7 @@ public sealed class Showcase
 
         // 品牌方块：强调色圆角块，用自绘背景代替图标资源
         var dot = new Label { Text = "", Width = 16, Height = 16, Background = theme.Accent, CornerRadius = 4, Margin = new UiThickness(0, 6, 0, 6) };
-        _accents.Add(dot);
+        _accentBlocks.Add(dot);
         bar.Children.Add(dot);
         bar.Children.Add(new Label { Text = "NewLife.UI 统一样例", FontSize = 12, FontWeight = 600, Margin = new UiThickness(0, 9, 0, 9) });
 
@@ -149,23 +149,30 @@ public sealed class Showcase
     /// 不依赖 StackPanel 的 Grow 分配（Grow 子元素按内容宽测量，侧栏会被压窄）</summary>
     private Control BuildSidebar(UiTheme theme)
     {
-        var sidebar = new DockPanel
+        var sidebar = new StackPanel
         {
             Dock = UiDock.Left,
             Width = SidebarWidth,
+            Spacing = 2,
             Padding = new UiThickness(10, 16, 10, 16),
             Background = theme.Subtle,
         };
         _sidebars.Add(sidebar);
 
-        var brand = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Padding = new UiThickness(8, 4, 8, 14), Dock = UiDock.Top };
+        var brand = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Padding = new UiThickness(8, 4, 8, 14) };
         var brandDot = new Label { Text = "", Width = 16, Height = 16, Background = theme.Accent, CornerRadius = 4, Margin = new UiThickness(0, 2, 0, 2) };
-        _accents.Add(brandDot);
+        _accentBlocks.Add(brandDot);
         brand.Children.Add(brandDot);
         brand.Children.Add(new Label { Text = "NewLife.UI", FontSize = 13, FontWeight = 600 });
         sidebar.Children.Add(brand);
 
-        var user = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Padding = new UiThickness(8), Dock = UiDock.Bottom };
+        sidebar.Children.Add(BuildNavItem(theme, "概览", true));
+        sidebar.Children.Add(BuildNavItem(theme, "界面预览", false));
+        sidebar.Children.Add(BuildNavItem(theme, "输入与列表", false));
+        sidebar.Children.Add(BuildNavItem(theme, "主题", false));
+        sidebar.Children.Add(new Spacer { Grow = 1 });
+
+        var user = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Padding = new UiThickness(8) };
         var avatar = new Label
         {
             Text = "NL",
@@ -177,22 +184,13 @@ public sealed class Showcase
             Background = theme.Accent,
             Foreground = theme.AccentForeground,
         };
-        // 标签自带的背景会盖住 Control.Background：统一用标签背景做底色，换肤时同步
-        avatar.Background = theme.Accent;
-        _accents.Add(avatar);
+        _accentBlocks.Add(avatar);
         user.Children.Add(avatar);
         var name = new StackPanel { Spacing = 0, StretchChildren = true };
         name.Children.Add(new Label { Text = "NewLife", FontSize = 13 });
         name.Children.Add(new Label { Text = "本机开发机", FontSize = 11, Foreground = theme.MutedForeground });
         user.Children.Add(name);
         sidebar.Children.Add(user);
-
-        var nav = new StackPanel { Spacing = 2, Dock = UiDock.Fill };
-        nav.Children.Add(BuildNavItem(theme, "概览", true));
-        nav.Children.Add(BuildNavItem(theme, "界面预览", false));
-        nav.Children.Add(BuildNavItem(theme, "输入与列表", false));
-        nav.Children.Add(BuildNavItem(theme, "主题", false));
-        sidebar.Children.Add(nav);
         return sidebar;
     }
 
@@ -238,13 +236,15 @@ public sealed class Showcase
             StretchChildren = true,
         };
 
-        // 页面标题行：左侧标题与副标题，右侧主题按钮
+        // 页面标题行：横向堆叠，标题块按内容宽贴左，Spacer 吃满剩余宽度把主题按钮推到最右。
+        // 标题块不能参与 Grow 分配：横排里 Grow 会按权重均分剩余空间，标题块与 Spacer 各占一半，
+        // 按钮被推到行外看不见
         var headText = new StackPanel { Spacing = 2, StretchChildren = true };
         headText.Children.Add(new Label { Text = "统一样例", FontSize = 22, FontWeight = 600 });
         headText.Children.Add(new Label { Text = "同一棵界面树，Windows / Linux / macOS 渲染相同画面", FontSize = 13, Foreground = theme.MutedForeground });
 
         ThemeButton = new Button { Content = "◐ 深色主题", Variant = UiButtonVariant.Secondary, MinHeight = 34, CornerRadius = 8, FontSize = 13 };
-        var head = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 12, Grow = 1 };
+        var head = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 12 };
         head.Children.Add(headText);
         head.Children.Add(new Spacer { Grow = 1 });
         head.Children.Add(ThemeButton);
@@ -263,9 +263,13 @@ public sealed class Showcase
         var (card, inner) = BuildCard(theme);
 
         var title = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Grow = 1 };
-        title.Children.Add(new Label { Text = "快速开始", FontSize = 14, FontWeight = 600 });
+        var caption = new Label { Text = "点我验证点击链路", FontSize = 12, Foreground = theme.MutedForeground };
+        _captions.Add(caption);
+        var cardTitle = new Label { Text = "快速开始", FontSize = 14, FontWeight = 600 };
+        _cardTitles.Add(cardTitle);
+        title.Children.Add(cardTitle);
         title.Children.Add(new Spacer { Grow = 1 });
-        title.Children.Add(new Label { Text = "点我验证点击链路", FontSize = 12, Foreground = theme.MutedForeground });
+        title.Children.Add(caption);
         inner.Children.Add(title);
 
         CounterButton = new Button { Content = "＋ 点我 +1", Variant = UiButtonVariant.Primary, MinHeight = 34, CornerRadius = 8, FontSize = 13, FontWeight = 600 };
@@ -288,9 +292,8 @@ public sealed class Showcase
         actions.Children.Add(new Spacer { Grow = 1 });
         inner.Children.Add(actions);
 
-        Status = new Label { Text = Clicks.ToString(), FontSize = 20, FontWeight = 600, Background = theme.Surface, Foreground = theme.Accent };
+        Status = new Label { Text = Clicks.ToString(), FontSize = 20, FontWeight = 600, Foreground = theme.Accent };
         ScalingLabel = new Label { Text = $"{Scaling:F1}×", FontSize = 20, FontWeight = 600 };
-        _accents.Add(Status);
         var stats = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 12, Grow = 1 };
         stats.Children.Add(BuildStat(theme, Status, "点击次数"));
         stats.Children.Add(BuildStat(theme, ScalingLabel, "当前 DPI 缩放"));
@@ -317,7 +320,9 @@ public sealed class Showcase
         };
         _stats.Add(block);
         block.Children.Add(value);
-        block.Children.Add(new Label { Text = caption, FontSize = 12, Foreground = theme.MutedForeground });
+        var captionLabel = new Label { Text = caption, FontSize = 12, Foreground = theme.MutedForeground };
+        _captions.Add(captionLabel);
+        block.Children.Add(captionLabel);
         return block;
     }
 
@@ -326,13 +331,19 @@ public sealed class Showcase
         var (card, inner) = BuildCard(theme);
 
         var title = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Grow = 1 };
-        title.Children.Add(new Label { Text = "文本输入", FontSize = 14, FontWeight = 600 });
+        var caption = new Label { Text = "点击后可直接输入", FontSize = 12, Foreground = theme.MutedForeground };
+        _captions.Add(caption);
+        var cardTitle = new Label { Text = "文本输入", FontSize = 14, FontWeight = 600 };
+        _cardTitles.Add(cardTitle);
+        title.Children.Add(cardTitle);
         title.Children.Add(new Spacer { Grow = 1 });
-        title.Children.Add(new Label { Text = "点击后可直接输入", FontSize = 12, Foreground = theme.MutedForeground });
+        title.Children.Add(caption);
         inner.Children.Add(title);
 
         var field = new StackPanel { Spacing = 6, Grow = 1, StretchChildren = true };
-        field.Children.Add(new Label { Text = "显示名称", FontSize = 12, Foreground = theme.MutedForeground });
+        var fieldLabel = new Label { Text = "显示名称", FontSize = 12, Foreground = theme.MutedForeground };
+        _captions.Add(fieldLabel);
+        field.Children.Add(fieldLabel);
         Input = new TextBox { Text = "hello NewLife.UI", MinWidth = 120, MinHeight = 34, CornerRadius = 8, FontSize = 13, InnerPadding = 10 };
         field.Children.Add(Input);
         inner.Children.Add(field);
@@ -344,9 +355,13 @@ public sealed class Showcase
         var (card, inner) = BuildCard(theme);
 
         var title = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 8, Grow = 1 };
-        title.Children.Add(new Label { Text = "列表选择", FontSize = 14, FontWeight = 600 });
+        var caption = new Label { Text = "点击选项，或用方向键切换", FontSize = 12, Foreground = theme.MutedForeground };
+        _captions.Add(caption);
+        var cardTitle = new Label { Text = "列表选择", FontSize = 14, FontWeight = 600 };
+        _cardTitles.Add(cardTitle);
+        title.Children.Add(cardTitle);
         title.Children.Add(new Spacer { Grow = 1 });
-        title.Children.Add(new Label { Text = "点击选项，或用方向键切换", FontSize = 12, Foreground = theme.MutedForeground });
+        title.Children.Add(caption);
         inner.Children.Add(title);
 
         List = new ListBox { ItemHeight = ListItemHeight, CornerRadius = 8, BorderBrush = theme.Border, BorderThickness = 1, Background = theme.Surface, SeparatorBrush = theme.Divider };
@@ -382,10 +397,12 @@ public sealed class Showcase
         }
     }
 
-    /// <summary>卡片：外层铺表面色、圆角 12、1px 边框与阴影，内层负责内边距与行距</summary>
-    private (StackPanel Card, StackPanel Inner) BuildCard(UiTheme theme)
+    /// <summary>卡片：外层铺表面色、圆角 12、1px 边框与阴影，内层负责内边距与行距。
+    /// 外层用 <see cref="Panel"/> 而不是 StackPanel：面板会把子元素铺满整卡，堆叠容器只按内容宽排布，
+    /// 卡片右侧会留下大片空白（统计块、输入框缩成内容宽就是这个问题）</summary>
+    private (Control Card, StackPanel Inner) BuildCard(UiTheme theme)
     {
-        var card = new StackPanel
+        var card = new Panel
         {
             CornerRadius = 12,
             Background = theme.Surface,
@@ -396,11 +413,7 @@ public sealed class Showcase
             ShadowOffsetY = 2,
         };
         _cards.Add(card);
-        // 内层吃满卡片宽度：只有 Grow 才会被拉伸，否则按内容宽排布，右侧会留出大片空白
-        var inner = new StackPanel { Padding = new UiThickness(16), StretchChildren = true };
-        inner.Children.Add(new Spacer { Grow = 1 });
-        var stack = new StackPanel { Spacing = 12, StretchChildren = true };
-        inner.Children.Add(stack);
+        var inner = new StackPanel { Padding = new UiThickness(16), Spacing = 12, StretchChildren = true };
         card.Children.Add(inner);
         return (card, inner);
     }
@@ -490,12 +503,23 @@ public sealed class Showcase
         foreach (var item in _activeNav) item.Control.Background = theme.Accent;
         foreach (var label in _activeNavTexts) label.Foreground = theme.AccentForeground;
         foreach (var label in _navTexts) label.Foreground = theme.Foreground;
-        foreach (var accent in _accents)
+        // 强调色块（品牌方块、头像）铺底色；强调色文字（统计数字）只改前景，不能铺底。
+        // Label 自带的 Background 会盖住 Control.Background，两类都要一起刷
+        foreach (var accent in _accentBlocks)
         {
             accent.Background = theme.Accent;
             if (accent is Label label) label.Background = theme.Accent;
         }
-        if (Status != null) Status.Background = theme.Surface;
+        if (Status != null)
+        {
+            Status.Foreground = theme.Accent;
+            Status.Background = null;
+        }
+
+        // 卡片与统计块中写死的次要文字也要随主题改色，否则深色下仍用浅色主题的灰
+        foreach (var caption in _captions) caption.Foreground = theme.MutedForeground;
+        foreach (var title in _cardTitles) title.Foreground = theme.Foreground;
+
         foreach (var label in _successes) label.Foreground = theme.Success;
         foreach (var badge in _badges) badge.Background = theme.SuccessSoft;
 
@@ -512,10 +536,12 @@ public sealed class Showcase
     private readonly List<Control> _sidebars = [];
     private readonly List<Control> _cards = [];
     private readonly List<Control> _stats = [];
-    private readonly List<Control> _accents = [];
+    private readonly List<Control> _accentBlocks = [];
     private readonly List<Label> _successes = [];
     private readonly List<Control> _badges = [];
     private readonly List<(Control Control, UiTheme Theme)> _activeNav = [];
     private readonly List<Label> _activeNavTexts = [];
     private readonly List<Label> _navTexts = [];
+    private readonly List<Label> _captions = [];
+    private readonly List<Label> _cardTitles = [];
 }

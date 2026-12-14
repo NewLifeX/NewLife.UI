@@ -263,7 +263,13 @@ public sealed class UiCompositor
         var paint = CreatePaint(label.Foreground ?? _theme.Foreground);
         var fonts = SelectFonts(label.IsBold);
         var fontSize = _theme.ScaleFont(label.FontSize);
-        DrawTextCentered(label.Text, x, y + label.Bounds.Height / 2, label.Bounds.Width, fontSize, paint, fonts);
+
+        // 单行标签按内容宽度贴左绘制；只有声明了居中（Width 固定且是徽标/胶囊）才居中。
+        // 之前一律按整行宽度居中，卡片里的字段名、列表状态文字都漂到中间，与设计稿的左右贴边不符
+        if (label.Background != null && label.Width > 0 && !label.Wrap)
+            DrawTextCentered(label.Text, x, y + label.Bounds.Height / 2, label.Bounds.Width, fontSize, paint, fonts);
+        else
+            DrawTextAt(label.Text, x, y + label.Bounds.Height / 2, fontSize, paint, fonts);
     }
 
     /// <summary>绘制按钮：按外观档位与状态铺底、描边、写字，按下整体下移 1px，聚焦时加 2px 外描边</summary>
