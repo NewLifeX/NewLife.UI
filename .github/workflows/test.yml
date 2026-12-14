@@ -34,26 +34,53 @@ jobs:
     - name: Install platform workloads
       if: runner.os == 'Windows'
       run: dotnet workload install android ios maccatalyst
+    # 不直接恢复/构建整个 slnx：Apple 样例是平台独占目标，XUnit 在 Debug 与 Release 的 TFM 也不同。
+    # Windows 恢复工作负载工程，Linux 只恢复可构建的纯托管项目；一次 dotnet 调用只接一个工程。
     - name: Restore
-      shell: bash
+      shell: pwsh
       run: |
-        set -e
-        if [ "$RUNNER_OS" = "Linux" ]; then
-          dotnet restore NewLife.UI/NewLife.UI.csproj NewLife.UI.Desktop/NewLife.UI.Desktop.csproj NewLife.UI.Linux/NewLife.UI.Linux.csproj NewLife.UI.macOS/NewLife.UI.macOS.csproj NewLife.UI.iOS/NewLife.UI.iOS.csproj XUnitTest/XUnitTest.csproj Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj Samples/UiDemo/UiDemo.csproj Samples/UiSnapshot/UiSnapshot.csproj Samples/LinuxSmoke/LinuxSmoke.csproj
-        else
-          dotnet restore NewLife.UI.slnx
-        fi
+        $projects = @(
+          'NewLife.UI/NewLife.UI.csproj',
+          'NewLife.UI.Desktop/NewLife.UI.Desktop.csproj',
+          'NewLife.UI.Linux/NewLife.UI.Linux.csproj',
+          'NewLife.UI.macOS/NewLife.UI.macOS.csproj',
+          'NewLife.UI.iOS/NewLife.UI.iOS.csproj',
+          'XUnitTest/XUnitTest.csproj',
+          'Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj',
+          'Samples/UiDemo/UiDemo.csproj',
+          'Samples/UiSnapshot/UiSnapshot.csproj',
+          'Samples/LinuxSmoke/LinuxSmoke.csproj'
+        )
+        if ($env:RUNNER_OS -eq 'Windows') {
+          $projects += @('NewLife.UI.Android/NewLife.UI.Android.csproj', 'NewLife.UI.Windows/NewLife.UI.Windows.csproj', 'Samples/AndroidDemo/AndroidDemo.csproj', 'Samples/WindowsSmoke/WindowsSmoke.csproj')
+        }
+        foreach ($project in $projects) {
+          dotnet restore $project -p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { throw "restore failed: $project ($LASTEXITCODE)" }
+        }
     - name: Build
-      # Linux runner 装不了 android 工作负载，而 Android 包只有 net10.0-android 一个目标，故该平台只在 Windows 上构建
-      shell: bash
+      shell: pwsh
       run: |
-        set -e
-        if [ "$RUNNER_OS" = "Linux" ]; then
-          PROJECTS="NewLife.UI/NewLife.UI.csproj NewLife.UI.Desktop/NewLife.UI.Desktop.csproj NewLife.UI.Linux/NewLife.UI.Linux.csproj NewLife.UI.macOS/NewLife.UI.macOS.csproj NewLife.UI.iOS/NewLife.UI.iOS.csproj XUnitTest/XUnitTest.csproj Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj Samples/UiDemo/UiDemo.csproj Samples/UiSnapshot/UiSnapshot.csproj Samples/LinuxSmoke/LinuxSmoke.csproj"
-        else
-          PROJECTS="NewLife.UI.slnx"
-        fi
-        dotnet build $PROJECTS -c Release --no-restore --nologo
+        $projects = @(
+          'NewLife.UI/NewLife.UI.csproj',
+          'NewLife.UI.Desktop/NewLife.UI.Desktop.csproj',
+          'NewLife.UI.Linux/NewLife.UI.Linux.csproj',
+          'NewLife.UI.macOS/NewLife.UI.macOS.csproj',
+          'NewLife.UI.iOS/NewLife.UI.iOS.csproj',
+          'XUnitTest/XUnitTest.csproj',
+          'Benchmarks/NewLife.UI.Benchmarks/NewLife.UI.Benchmarks.csproj',
+          'Samples/UiDemo/UiDemo.csproj',
+          'Samples/UiSnapshot/UiSnapshot.csproj',
+          'Samples/LinuxSmoke/LinuxSmoke.csproj'
+        )
+        if ($env:RUNNER_OS -eq 'Windows') {
+          $projects += @('NewLife.UI.Android/NewLife.UI.Android.csproj', 'NewLife.UI.Windows/NewLife.UI.Windows.csproj', 'Samples/AndroidDemo/AndroidDemo.csproj', 'Samples/WindowsSmoke/WindowsSmoke.csproj')
+        }
+        # 逐工程编译，避免库在多个 TFMs 与日志目标之间并行竞争同一 obj 文件。
+        foreach ($project in $projects) {
+          dotnet build $project -c Release --no-restore --nologo -p:UseSharedCompilation=false
+          if ($LASTEXITCODE -ne 0) { throw "build failed: $project ($LASTEXITCODE)" }
+        }
     - name: Test
       run: dotnet test XUnitTest/XUnitTest.csproj -c Release --no-build --nologo --blame-hang-timeout 3m
     - name: Headless render smoke
