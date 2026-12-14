@@ -106,8 +106,18 @@ public sealed class UiCompositor
         // 通用装饰层：任何控件都可以声明背景、圆角与边框，具体控件只在需要时叠加自绘内容
         if (element is Control control)
         {
-            if (control.ShadowColor != null && control.ShadowColor.Value.A > 0) DrawShadow(control, x, y);
-            if (control.Background != null || control.BorderBrush != null) DrawDecoration(control, x, y);
+            // Label 自己声明了 Background/CornerRadius，由 DrawLabel 按 Label 的属性绘制；
+            // 若这里再按 Control.Background 画一次，基类的 CornerRadius=0 会先铺一层直角底面，
+            // 把 Label 的圆角盖掉。Label 的基类背景与边框也交给 DrawLabel 处理
+            if (element is Label)
+            {
+                if (control.ShadowColor != null && control.ShadowColor.Value.A > 0) DrawShadow(control, x, y);
+            }
+            else
+            {
+                if (control.ShadowColor != null && control.ShadowColor.Value.A > 0) DrawShadow(control, x, y);
+                if (control.Background != null || control.BorderBrush != null) DrawDecoration(control, x, y);
+            }
         }
         else
         {
@@ -252,12 +262,16 @@ public sealed class UiCompositor
     private void DrawLabel(Label label, Double x, Double y)
     {
         // 背景与圆角是标签自带的视觉属性，先铺底再写字。
-        // 极小的标签（≤24）按多边形铺底，避免短边上的圆弧把整块文字底色吃成圆点
-        if (label.Background != null)
+        // 小色块（品牌方块、头像、徽章圆点）同样按声明的圆角绘制：之前把 ≤24 的标签强制改成直角，
+        // 结果图标和头像都变成方角，与设计稿的 4px 圆角和圆形头像不符
+        var labelBackground = label.Background ?? ((Control)label).Background;
+        if (labelBackground != null)
         {
-            var radius = label.CornerRadius;
-            if (radius > 0 && Math.Min(label.Bounds.Width, label.Bounds.Height) <= 24) radius = 0;
-            DrawRoundedSurface(x, y, label.Bounds.Width, label.Bounds.Height, radius, label.Background.Value);
+            DrawRoundedSurface(x, y, label.Bounds.Width, label.Bounds.Height, label.CornerRadius, labelBackground.Value);
+        }
+        if (((Control)label).BorderBrush != null && ((Control)label).BorderThickness > 0)
+        {
+            DrawRoundedBorder(x, y, label.Bounds.Width, label.Bounds.Height, label.CornerRadius, ((Control)label).BorderThickness, ((Control)label).BorderBrush.Value);
         }
 
         var paint = CreatePaint(label.Foreground ?? _theme.Foreground);
@@ -266,11 +280,72 @@ public sealed class UiCompositor
 
         // 单行标签按内容宽度贴左绘制；只有声明了居中（Width 固定且是徽标/胶囊）才居中。
         // 之前一律按整行宽度居中，卡片里的字段名、列表状态文字都漂到中间，与设计稿的左右贴边不符
-        if (label.Background != null && label.Width > 0 && !label.Wrap)
+        if (label.Wrap && label.Bounds.Width > 0 && !label.Text.IsNullOrEmpty())
+            DrawWrappedText(label.Text, x, label.Bounds.Width, y, fontSize, paint, fonts);
+        else if (labelBackground != null && label.Width > 0 && !label.Wrap)
             DrawTextCentered(label.Text, x, y + label.Bounds.Height / 2, label.Bounds.Width, fontSize, paint, fonts);
         else
             DrawTextAt(label.Text, x, y + label.Bounds.Height / 2, fontSize, paint, fonts);
     }
+
+    /// <summary>把长文本按标签实测宽度逐字断行，从 top 起逐行绘制；用于页头副标题这类随窗口伸缩的说明文字</summary>
+    private void DrawWrappedText(String? text, Double x, Double width, Double top, Double fontSize, RenderPaint paint, RenderFontCollection? fonts)
+    {
+        fonts ??= SelectFonts(false);
+        if (text.IsNullOrEmpty() || width <= 0 || (fonts ??= _theme.Fonts ??= UiFontProbe.Detect(fontSize)) == null) return;
+
+        // 英文单词优先整体换行：先按空格切成词，词放不下才退到把当前行收尾。
+        // 若纯逐字断行，标题说明会把 “macOS” 劈成 “mac” 和 “OS”，观感与设计稿的双行排版不符
+        var lines = new List<String>();
+        var current = new System.Text.StringBuilder();
+        var currentWidth = 0d;
+        var tokens = text.Split(' ');
+        for (var ti = 0; ti < tokens.Length; ti++)
+        {
+            var word = tokens[ti];
+            var separator = ti > 0 ? " " : "";
+            var wordText = separator + word;
+            var wordWidth = MeasureText(wordText, fontSize, fonts);
+            if (currentLength(current) > 0 && currentWidth + wordWidth > width)
+            {
+                lines.Add(current.ToString());
+                current.Clear();
+                currentWidth = 0;
+                wordText = word;
+                wordWidth = MeasureText(wordText, fontSize, fonts);
+            }
+            if (wordWidth > width)
+            {
+                // 单个词超过整行时退回逐字断行
+                foreach (var c in wordText)
+                {
+                    var charWidth = MeasureText(c.ToString(), fontSize, fonts);
+                    if (currentLength(current) > 0 && currentWidth + charWidth > width)
+                    {
+                        lines.Add(current.ToString());
+                        current.Clear();
+                        currentWidth = 0;
+                    }
+                    current.Append(c);
+                    currentWidth += charWidth;
+                }
+                continue;
+            }
+            current.Append(wordText);
+            currentWidth += wordWidth;
+        }
+        if (current.Length > 0) lines.Add(current.ToString());
+
+        var lineHeight = fontSize * 1.4;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var layout = RenderTextLayout.Create(lines[i], fonts, Single.MaxValue, RenderTextAlignment.Left);
+            var lineTop = top + i * lineHeight + (lineHeight - layout.Height) / 2;
+            _canvas.DrawTextLayout(layout, (Single)(x * _scaling), (Single)(lineTop * _scaling), paint);
+        }
+    }
+
+    private static Int32 currentLength(System.Text.StringBuilder builder) => builder.Length;
 
     /// <summary>绘制按钮：按外观档位与状态铺底、描边、写字，按下整体下移 1px，聚焦时加 2px 外描边</summary>
     /// <param name="button">按钮</param>
@@ -462,7 +537,9 @@ public sealed class UiCompositor
         // 圆角超出一半高宽时限制到一半，否则中间的十字矩形宽度为负，整块面会被画成空白
         if (radius > 0) radius = Math.Min(radius, Math.Min(width, height) / 2);
         if (color.A == 0) return;
-        if (radius < 1 || width <= radius * 2 || height <= radius * 2)
+        // 半径达到一半高宽（圆形头像、胶囊徽章）时仍是合法圆角，不能退化成直角；
+        // 只有半径确实小于 1 才按直角处理
+        if (radius < 1)
         {
             DrawSurface(x, y, width, height, color);
             return;

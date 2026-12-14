@@ -35,7 +35,7 @@ public sealed class Showcase
     public DockPanel Root { get; private set; }
 
     /// <summary>内容区顶部标题行（标题 + 主题按钮）</summary>
-    public StackPanel TitleBar { get; private set; }
+    public Panel TitleBar { get; private set; }
 
     /// <summary>主题切换按钮</summary>
     public Button ThemeButton { get; private set; }
@@ -236,18 +236,20 @@ public sealed class Showcase
             StretchChildren = true,
         };
 
-        // 页面标题行：横向堆叠，标题块按内容宽贴左，Spacer 吃满剩余宽度把主题按钮推到最右。
-        // 标题块不能参与 Grow 分配：横排里 Grow 会按权重均分剩余空间，标题块与 Spacer 各占一半，
-        // 按钮被推到行外看不见
+        // 页面标题行：用 DockPanel 右停靠主题按钮、标题块吃剩余宽度。
+        // 不用 StackPanel + Spacer：标题说明 325px 加按钮 98px 再加间距已超过 336 行宽，
+        // Grow 为 0 时 Spacer 拿不到空间，按钮会被推出行外；停靠布局会把余宽留给标题块，
+        // 说明文字按余宽自动换行（与设计稿一致）
         var headText = new StackPanel { Spacing = 2, StretchChildren = true };
         headText.Children.Add(new Label { Text = "统一样例", FontSize = 22, FontWeight = 600 });
-        headText.Children.Add(new Label { Text = "同一棵界面树，Windows / Linux / macOS 渲染相同画面", FontSize = 13, Foreground = theme.MutedForeground });
+        headText.Children.Add(new Label { Text = "同一棵界面树，Windows / Linux / macOS 渲染相同画面", FontSize = 13, Foreground = theme.MutedForeground, Wrap = true });
 
-        ThemeButton = new Button { Content = "◐ 深色主题", Variant = UiButtonVariant.Secondary, MinHeight = 34, CornerRadius = 8, FontSize = 13 };
-        var head = new StackPanel { Orientation = UiOrientation.Horizontal, Spacing = 12 };
-        head.Children.Add(headText);
-        head.Children.Add(new Spacer { Grow = 1 });
+        ThemeButton = new Button { Content = "◐ 深色主题", Variant = UiButtonVariant.Secondary, MinHeight = 34, CornerRadius = 8, FontSize = 13, Width = 98 };
+        var head = new DockPanel { Spacing = 12, Height = 69 };
+        ThemeButton.Dock = UiDock.Right;
         head.Children.Add(ThemeButton);
+        headText.Dock = UiDock.Fill;
+        head.Children.Add(headText);
         TitleBar = head;
         content.Children.Add(head);
 
@@ -504,11 +506,16 @@ public sealed class Showcase
         foreach (var label in _activeNavTexts) label.Foreground = theme.AccentForeground;
         foreach (var label in _navTexts) label.Foreground = theme.Foreground;
         // 强调色块（品牌方块、头像）铺底色；强调色文字（统计数字）只改前景，不能铺底。
-        // Label 自带的 Background 会盖住 Control.Background，两类都要一起刷
+        // Label 的 Background/CornerRadius 是它自己的属性；同时写基类 Background 会让合成器先按
+        // Control.CornerRadius=0 画一层直角底面，把 Label 自己的圆角盖掉（图标和头像变成方角）
         foreach (var accent in _accentBlocks)
         {
-            accent.Background = theme.Accent;
-            if (accent is Label label) label.Background = theme.Accent;
+            if (accent is Label label)
+            {
+                label.Background = theme.Accent;
+                accent.Background = null;
+            }
+            else accent.Background = theme.Accent;
         }
         if (Status != null)
         {

@@ -9,12 +9,17 @@ public static class UiFontProbe
 {
     private static readonly String[] _windowsFonts =
     [
-        // msyh.ttc / simsun.ttc 是 TTC 集合，Imaging 的 TrueType 解析器暂不支持；优先选单一 TTF
+        // 与设计稿字体族一致：优先 Segoe UI，其次 Microsoft YaHei UI；TTC 集合由 UiFontLibrary 按面切分，
+        // Load 时优先选名为 "Microsoft YaHei UI"/"Microsoft YaHei" 的面（msyh.ttc 首面是 YaHei，第二面才是 YaHei UI）
+        @"C:\Windows\Fonts\msyhbd.ttc",
+        @"C:\Windows\Fonts\msyh.ttc",
+        @"C:\Windows\Fonts\segoeui.ttf",
         @"C:\Windows\Fonts\simhei.ttf",
         @"C:\Windows\Fonts\msyh.ttf",
         @"C:\Windows\Fonts\arialuni.ttf",
         @"C:\Windows\Fonts\ARIALUNI.TTF",
         @"C:\Windows\Fonts\arial.ttf",
+        @"C:\Windows\Fonts\seguisym.ttf",
     ];
 
     private static readonly String[] _linuxFonts =
@@ -47,10 +52,13 @@ public static class UiFontProbe
     /// <returns>字体集合；找不到任何字体时返回 null</returns>
     public static RenderFontCollection? Detect(Double size = 14)
     {
-        // 中文字形不一定在首个候选中（Android 的 CJK 集合、Linux 的多语言字体），先按实际字形排序
+        // 中文字形不一定在首个候选中（Android 的 CJK 集合、Linux 的多语言字体），先按实际字形排序；
+        // Windows 上 Segoe UI 排第一（拉丁字母），Microsoft YaHei UI 紧随其后做中文与符号回退，
+        // 对应设计稿字体族 Segoe UI / Microsoft YaHei UI
         var ordered = Candidates()
             .Where(File.Exists)
-            .OrderByDescending(path => HasChineseGlyph(path))
+            .OrderByDescending(path => Path.GetFileName(path).StartsWith("segoeui", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(path => HasChineseGlyph(path))
             .ToArray();
 
         return Load(ordered, size, null);
@@ -172,16 +180,21 @@ public static class UiFontProbe
         {
             if (path.IsNullOrEmpty() || !File.Exists(path)) continue;
 
-            // TTC 集合按面逐个加载，取第一个能解析成功的面作为该字体的代表
+            // TTC 集合按面逐个加载：优先取设计稿字体族中的 Microsoft YaHei UI 面（msyh.ttc 第 2 面），
+            // 找不到时回退到首个可解析成功的面。单字体文件只有一个面，行为不变
             var faces = UiFontLibrary.CountFaces(path);
+            RenderFont? chosen = null;
             for (var i = 0; i < faces; i++)
             {
                 var font = UiFontLibrary.LoadFace(path, i, size, bold);
                 if (font == null) continue;
-
-                list.Add(font);
-                register?.Invoke(font);
-                break;
+                if (chosen == null) chosen = font;
+                if (font.Font.FamilyName == "Microsoft YaHei UI") { chosen = font; break; }
+            }
+            if (chosen != null)
+            {
+                list.Add(chosen);
+                register?.Invoke(chosen);
             }
         }
 

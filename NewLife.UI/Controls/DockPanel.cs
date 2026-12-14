@@ -57,7 +57,8 @@ public class DockPanel : Panel
     protected override UiSize MeasureCore(UiSize available)
     {
         // 有 Fill 子元素时面板必须占满可用空间：否则按内容测量会把内容区压成一条窄带，
-        // 侧栏、导航等兄弟元素也拿不到完整宽度
+        // 侧栏、导航等兄弟元素也拿不到完整宽度。
+        // 高度按可用高度占满：窗口根传入整窗高度时占满整窗，保留既有 DokPanel Fill 行为
         var size = MeasureDocked(available);
         return HasFill && !available.IsWidthInfinite
             ? new UiSize(available.Width, available.IsHeightInfinite ? size.Height : available.Height)
@@ -153,7 +154,10 @@ public class DockPanel : Panel
                     width = Math.Max(0, width - size.Width - Spacing);
                     break;
                 case UiDock.Right:
-                    control.Arrange(new UiRect(left + width - size.Width, top, size.Width, height));
+                    // 右停靠控件横向取自身宽度，高度保持自身期望值并在剩余区域内垂直居中
+                    // （页头主题按钮 34 高，不能拉满 69 高的标题块行）
+                    var dockedHeight = Math.Min(height, size.Height);
+                    control.Arrange(new UiRect(left + width - size.Width, top + (height - dockedHeight) / 2, size.Width, dockedHeight));
                     width = Math.Max(0, width - size.Width - Spacing);
                     break;
                 default:

@@ -262,4 +262,55 @@ public class UiFluentTests
 
         Assert.True(leftBandHasInk);
     }
+
+    [Fact]
+    [DisplayName("右停靠主题按钮在标题块内垂直居中，不被拉成整行高")]
+    public void DockPanel_RightDockedButton_KeepsDesiredHeightCentered()
+    {
+        var head = new DockPanel { Spacing = 12, Height = 69 };
+        var text = new StackPanel { Spacing = 2, StretchChildren = true };
+        text.Children.Add(new Label { Text = "统一样例", FontSize = 22, FontWeight = 600 });
+        text.Children.Add(new Label { Text = "同一棵界面树", FontSize = 13 });
+        var button = new Button { Content = "◐ 深色主题", MinHeight = 34, FontSize = 13, Width = 98, Dock = UiDock.Right };
+        head.Children.Add(button);
+        text.Dock = UiDock.Fill;
+        head.Children.Add(text);
+
+        head.Measure(new UiSize(336, 69));
+        head.Arrange(new UiRect(24, 20, 336, 69));
+
+        Assert.Equal(34, button.Bounds.Height);
+        Assert.True(button.Bounds.Y > 0);
+        Assert.Equal(238, button.Bounds.X);
+        Assert.Equal(336 - 98 - 12, text.Bounds.Width);
+    }
+
+    [Fact]
+    [DisplayName("小图标标签保留圆角，不被方形底盖掉")]
+    public void SmallLabel_KeepsRoundedCorner()
+    {
+        var dot = new Label { Text = "", Width = 16, Height = 16, Background = ImageColor.FromRgb(0, 120, 212), CornerRadius = 4 };
+        var root = new Panel { Width = 40, Height = 40 };
+        root.Children.Add(dot);
+
+        var frame = Render(root, 40, 40, UiTheme.CreateLight());
+
+        var corner = PixelAt(frame, 0, 0);
+        var center = PixelAt(frame, 8, 8);
+        Assert.NotEqual(ImageColor.FromRgb(0, 120, 212), corner);
+        Assert.Equal(ImageColor.FromRgb(0, 120, 212), center);
+    }
+
+    [Fact]
+    [DisplayName("TTC 字体集合优先使用微软雅黑 UI 面")]
+    public void FontProbe_PrefersYaHeiUiFace()
+    {
+        var path = @"C:\Windows\Fonts\msyh.ttc";
+        if (!File.Exists(path)) return;
+
+        var fonts = UiFontProbe.Load([path], 14, null);
+
+        Assert.NotNull(fonts);
+        Assert.Equal("Microsoft YaHei UI", fonts!.DefaultFont.Font.FamilyName);
+    }
 }

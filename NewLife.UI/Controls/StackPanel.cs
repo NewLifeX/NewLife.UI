@@ -9,15 +9,6 @@ public class StackPanel : Panel
     /// <summary>子元素之间的间距，单位逻辑像素</summary>
     public Double Spacing { get; set; }
 
-    /// <summary>横向拉伸权重；大于 0 时按权重瓜分主轴剩余空间</summary>
-    public Double Grow { get; set; }
-
-    /// <summary>宽度，逻辑像素；大于 0 时按此宽度测量，用于固定宽度的侧栏</summary>
-    public Double Width { get; set; }
-
-    /// <summary>高度，逻辑像素；大于 0 时按此高度测量</summary>
-    public Double Height { get; set; }
-
     /// <summary>按排列方向累加子元素尺寸</summary>
     /// <param name="available">可用尺寸</param>
     /// <returns>内容尺寸</returns>

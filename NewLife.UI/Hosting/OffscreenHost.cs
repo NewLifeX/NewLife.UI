@@ -64,7 +64,9 @@ public sealed class OffscreenHost : IUiContext, IUiFocusScope
             return;
         }
 
-        root.Measure(ClientSize);
+        // 窗口根按客户区无约束宽度测量内容，再按客户区排布；
+        // DockPanel 根若按有限高度测量，Fill 区会被拉成整窗高
+        root.Measure(new UiSize(ClientSize.Width, Double.PositiveInfinity));
         root.Arrange(new UiRect(0, 0, ClientSize.Width, ClientSize.Height));
         LayoutRequested = false;
     }
