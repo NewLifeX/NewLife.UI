@@ -57,8 +57,8 @@ File.WriteAllBytes("ui.png", png);
 | --- | --- |
 | `NewLife.UI` | شجرة العناصر، وتخطيط Measure/Arrange، والأنماط والسمات، وعناصر التحكم، وتوجيه الإدخال، والمُركِّب |
 | `NewLife.UI.Windows` | نافذة Windows، وحلقة الرسائل، ودقة DPI لكل شاشة بالإصدار الثاني، والعرض عبر GDI |
-| `NewLife.UI.Linux` | اكتشاف خادم العرض (X11 وWayland) وإنشاء نوافذ X11 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | خلفيات المنصات (مخطط لها) |
+| `NewLife.UI.Linux` | اكتشاف خادم العرض (X11 وWayland)، ونوافذ وعرض X11/Wayland |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | خلفيات منصات macOS (Mac Catalyst) وAndroid وiOS |
 | `NewLife.UI.Desktop` | حزمة وصفية: `NewLife.UI` مع خلفية سطح المكتب الحالية |
 
 ## الميزات
@@ -116,11 +116,11 @@ File.WriteAllBytes("ui.png", png);
 <summary><b>الخلفيات الخاصة بالمنصات</b></summary>
 | المنصة | النافذة | العرض | الحالة |
 | --- | --- | --- | --- |
-| Windows | حلقة رسائل User32، ودقة DPI لكل شاشة بالإصدار الثاني | GDI DIBSection وBitBlt | الهيكل مكتمل |
-| Linux | X11 عبر `dlopen` عند الطلب، مع دعم XWayland | ليس بعد | إنشاء النوافذ مكتمل، وWayland الأصلي مخطط له |
-| macOS | Cocoa | CoreText | مخطط له |
-| Android | JNI Activity وSurface | مخطط له | محطة |
-| iOS | UIKit | مخطط له | محطة |
+| Windows | حلقة رسائل User32، ودقة DPI لكل شاشة بالإصدار الثاني | GDI وDirect2D | منفذ |
+| Linux | X11 عبر `dlopen` وWayland الأصلي | XPutImage وwl_shm | منفذ |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | منفذ؛ المظهر على الجهاز قيد المراجعة |
+| Android | JNI Activity وSurface | JNI/Surface | منفذ؛ تم التحقق على المحاكي |
+| iOS | UIKit | CoreGraphics | منفذ؛ اللمس على الجهاز قيد المراجعة |
 
 </details>
 

@@ -19,7 +19,7 @@
 
 > English | **[简体中文](https://github.com/NewLifeX/NewLife.UI/blob/master/README.zh-CN.md)**
 
-A lightweight, fully managed UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing. The main package contains no native code; bridge packages may call system-native libraries, and [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) is the managed fallback renderer. It targets industrial HMI, monitoring panels, log screens, reports and domestic Linux office tools: Linux desktop and Android are required, Windows is the first production platform, and macOS/iOS are long-term commitments. Default execution uses JIT; NativeAOT is an optimization target.
+A lightweight, fully managed UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing. The main package contains no native code; bridge packages may call system-native libraries, and [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) is the managed fallback renderer. It targets industrial HMI, monitoring panels, log screens, reports and domestic Linux office tools: Linux desktop and Android are required, Windows is the first production platform, and macOS/iOS are long-term commitments. Default execution uses JIT; NativeAOT is an optimization target. Cross-platform means usable, visually close and behaviourally consistent, not pixel-identical on every OS.
 
 Source: https://github.com/NewLifeX/NewLife.UI  
 NuGet: `NewLife.UI`
@@ -48,7 +48,7 @@ File.WriteAllBytes("ui.png", png);
 
 Targets `net8.0` and `net10.0`. Platform packages are named after the operating system, not the window protocol.
 
-`Samples/UiDemo` is the cross-platform showcase: it opens a real window on Windows and Linux (Mac Catalyst for macOS) and renders the same element tree with the same look everywhere. Pass `--once --png out.png` to render one frame headlessly for CI.
+`Samples/UiDemo` is the cross-platform showcase: it opens a real window on Windows and Linux (Mac Catalyst for macOS). Pass `--once --png out.png` to render one frame headlessly for CI. Native bridge backends may look platform-specific; the same element tree and control contract are shared.
 
 ## Packages
 
@@ -56,8 +56,8 @@ Targets `net8.0` and `net10.0`. Platform packages are named after the operating 
 | --- | --- |
 | `NewLife.UI` | Element tree, Measure/Arrange layout, styles and themes, controls, input routing, compositor |
 | `NewLife.UI.Windows` | Windows window, message loop, Per-Monitor V2 DPI and GDI presentation |
-| `NewLife.UI.Linux` | Display-server detection (X11 and Wayland) and X11 window creation |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | Platform back-ends (planned) |
+| `NewLife.UI.Linux` | Display-server detection (X11 and Wayland), with X11 and native Wayland windows |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | macOS (Mac Catalyst), Android and iOS platform back-ends |
 | `NewLife.UI.Desktop` | Meta-package: `NewLife.UI` plus the current desktop back-end |
 
 ## Features
@@ -120,11 +120,11 @@ The main package ships the element tree with visibility and invalidation, a two-
 
 | Platform | Window | Presentation | Status |
 | --- | --- | --- | --- |
-| Windows | User32 message loop, Per-Monitor V2 DPI | GDI DIBSection and BitBlt | Skeleton complete |
-| Linux | X11 through on-demand `dlopen`, XWayland supported | Not yet | Window creation complete, native Wayland planned |
-| macOS | Cocoa | CoreText | Planned |
-| Android | JNI Activity and Surface | Planned | Milestone |
-| iOS | UIKit | Planned | Milestone |
+| Windows | User32 message loop, Per-Monitor V2 DPI | GDI and Direct2D | Implemented |
+| Linux | X11 through on-demand `dlopen` and native Wayland | XPutImage and wl_shm | Implemented |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | Implemented; device appearance pending review |
+| Android | JNI Activity and Surface | JNI/Surface | Implemented; emulator verified |
+| iOS | UIKit | CoreGraphics | Implemented; device touch pending review |
 
 </details>
 

@@ -52,8 +52,8 @@ Admite `net8.0` y `net10.0`. Los paquetes de plataforma se nombran según el sis
 | --- | --- |
 | `NewLife.UI` | Árbol de elementos, diseño Measure/Arrange, estilos y temas, controles, enrutamiento de entrada, compositor |
 | `NewLife.UI.Windows` | Ventana de Windows, bucle de mensajes, DPI Per-Monitor V2 y presentación por GDI |
-| `NewLife.UI.Linux` | Detección del servidor de pantalla (X11 y Wayland) y creación de ventanas X11 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | Back-ends de plataforma (previstos) |
+| `NewLife.UI.Linux` | Detección del servidor de pantalla (X11 y Wayland), ventanas y presentación X11/Wayland |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | Back-ends de plataforma macOS (Mac Catalyst), Android e iOS |
 | `NewLife.UI.Desktop` | Meta-paquete: `NewLife.UI` más el back-end de escritorio actual |
 
 ## Características
@@ -111,11 +111,11 @@ El paquete principal incluye el árbol de elementos con visibilidad e invalidaci
 <summary><b>Back-ends de plataforma</b></summary>
 | Plataforma | Ventana | Presentación | Estado |
 | --- | --- | --- | --- |
-| Windows | Bucle de mensajes de User32, DPI Per-Monitor V2 | GDI DIBSection y BitBlt | Esqueleto completo |
-| Linux | X11 mediante `dlopen` bajo demanda, XWayland compatible | Aún no | Creación de ventanas completa, Wayland nativo previsto |
-| macOS | Cocoa | CoreText | Previsto |
-| Android | Activity y Surface mediante JNI | Previsto | Hito |
-| iOS | UIKit | Previsto | Hito |
+| Windows | Bucle de mensajes de User32, DPI Per-Monitor V2 | GDI y Direct2D | Implementado |
+| Linux | X11 mediante `dlopen` y Wayland nativo | XPutImage y wl_shm | Implementado |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | Implementado; apariencia real pendiente |
+| Android | Activity y Surface mediante JNI | JNI/Surface | Implementado; verificado en emulador |
+| iOS | UIKit | CoreGraphics | Implementado; toque real pendiente |
 
 </details>
 

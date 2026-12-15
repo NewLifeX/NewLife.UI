@@ -57,8 +57,8 @@ File.WriteAllBytes("ui.png", png);
 | --- | --- |
 | `NewLife.UI` | 요소 트리, Measure/Arrange 레이아웃, 스타일과 테마, 컨트롤, 입력 라우팅, 컴포지터 |
 | `NewLife.UI.Windows` | Windows 창, 메시지 루프, Per-Monitor V2 DPI, GDI 표시 |
-| `NewLife.UI.Linux` | 디스플레이 서버 감지(X11 및 Wayland), X11 창 생성 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | 플랫폼 백엔드(예정) |
+| `NewLife.UI.Linux` | 디스플레이 서버 감지(X11 및 Wayland), X11/Wayland 창 및 표시 |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | macOS(Mac Catalyst), Android, iOS 플랫폼 백엔드 |
 | `NewLife.UI.Desktop` | 메타 패키지: `NewLife.UI`와 현재 데스크톱 백엔드 |
 
 ## 기능
@@ -116,11 +116,11 @@ File.WriteAllBytes("ui.png", png);
 <summary><b>플랫폼 백엔드</b></summary>
 | 플랫폼 | 창 | 표시 | 상태 |
 | --- | --- | --- | --- |
-| Windows | User32 메시지 루프, Per-Monitor V2 DPI | GDI DIBSection 및 BitBlt | 골격 완료 |
-| Linux | 필요 시 `dlopen`으로 X11, XWayland 지원 | 아직 미지원 | 창 생성 완료, 네이티브 Wayland 예정 |
-| macOS | Cocoa | CoreText | 예정 |
-| Android | JNI Activity 및 Surface | 예정 | 마일스톤 |
-| iOS | UIKit | 예정 | 마일스톤 |
+| Windows | User32 메시지 루프, Per-Monitor V2 DPI | GDI 및 Direct2D | 구현됨 |
+| Linux | 필요 시 `dlopen`으로 X11, 네이티브 Wayland | XPutImage 및 wl_shm | 구현됨 |
+| macOS | Mac Catalyst(UIKit) | CoreGraphics | 구현됨, 실기 외관 확인 필요 |
+| Android | JNI Activity 및 Surface | JNI/Surface | 구현됨, 에뮬레이터 확인 |
+| iOS | UIKit | CoreGraphics | 구현됨, 실기 터치 확인 필요 |
 
 </details>
 

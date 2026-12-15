@@ -57,8 +57,8 @@ Cible `net8.0` et `net10.0`. Les packages de plateforme portent le nom du systè
 | --- | --- |
 | `NewLife.UI` | Arbre d'éléments, mise en page Measure/Arrange, styles et thèmes, contrôles, routage des entrées, compositeur |
 | `NewLife.UI.Windows` | Fenêtre Windows, boucle de messages, DPI Per-Monitor V2 et présentation GDI |
-| `NewLife.UI.Linux` | Détection du serveur d'affichage (X11 et Wayland) et création de fenêtres X11 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | Back-ends de plateforme (prévus) |
+| `NewLife.UI.Linux` | Détection du serveur d'affichage (X11 et Wayland), fenêtres et présentation X11/Wayland |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | Back-ends de plateforme macOS (Mac Catalyst), Android et iOS |
 | `NewLife.UI.Desktop` | Méta-package : `NewLife.UI` plus le back-end de bureau actuel |
 
 ## Fonctionnalités
@@ -116,11 +116,11 @@ Le package principal fournit l'arbre d'éléments avec visibilité et invalidati
 <summary><b>Back-ends de plateforme</b></summary>
 | Plateforme | Fenêtre | Présentation | État |
 | --- | --- | --- | --- |
-| Windows | Boucle de messages User32, DPI Per-Monitor V2 | GDI DIBSection et BitBlt | Squelette terminé |
-| Linux | X11 via `dlopen` à la demande, XWayland pris en charge | Pas encore | Création de fenêtre terminée, Wayland natif prévu |
-| macOS | Cocoa | CoreText | Prévu |
-| Android | JNI Activity et Surface | Prévu | Jalon |
-| iOS | UIKit | Prévu | Jalon |
+| Windows | Boucle de messages User32, DPI Per-Monitor V2 | GDI et Direct2D | Implémenté |
+| Linux | X11 via `dlopen` et Wayland natif | XPutImage et wl_shm | Implémenté |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | Implémenté; apparence réelle à vérifier |
+| Android | JNI Activity et Surface | JNI/Surface | Implémenté; vérifié sur émulateur |
+| iOS | UIKit | CoreGraphics | Implémenté; tactile réel à vérifier |
 
 </details>
 

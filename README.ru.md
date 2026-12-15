@@ -57,8 +57,8 @@ File.WriteAllBytes("ui.png", png);
 | --- | --- |
 | `NewLife.UI` | Дерево элементов, компоновка Measure/Arrange, стили и темы, элементы управления, маршрутизация ввода, композитор |
 | `NewLife.UI.Windows` | Окно Windows, цикл сообщений, DPI Per-Monitor V2 и вывод через GDI |
-| `NewLife.UI.Linux` | Определение дисплейного сервера (X11 и Wayland) и создание окон X11 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | Платформенные бэкенды (запланированы) |
+| `NewLife.UI.Linux` | Определение дисплейного сервера (X11 и Wayland), окна и вывод X11/Wayland |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | Платформенные бэкенды macOS (Mac Catalyst), Android и iOS |
 | `NewLife.UI.Desktop` | Метапакет: `NewLife.UI` плюс текущий десктопный бэкенд |
 
 ## Возможности
@@ -116,11 +116,11 @@ File.WriteAllBytes("ui.png", png);
 <summary><b>Платформенные бэкенды</b></summary>
 | Платформа | Окно | Вывод | Состояние |
 | --- | --- | --- | --- |
-| Windows | Цикл сообщений User32, DPI Per-Monitor V2 | GDI DIBSection и BitBlt | Каркас готов |
-| Linux | X11 через `dlopen` по требованию, поддержка XWayland | Пока нет | Создание окон готово, нативный Wayland запланирован |
-| macOS | Cocoa | CoreText | Запланировано |
-| Android | JNI Activity и Surface | Запланировано | Веха |
-| iOS | UIKit | Запланировано | Веха |
+| Windows | Цикл сообщений User32, DPI Per-Monitor V2 | GDI и Direct2D | Реализовано |
+| Linux | X11 через `dlopen` и нативный Wayland | XPutImage и wl_shm | Реализовано |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | Реализовано; вид на устройстве не проверен |
+| Android | JNI Activity и Surface | JNI/Surface | Реализовано; проверено на эмуляторе |
+| iOS | UIKit | CoreGraphics | Реализовано; касания на устройстве не проверены |
 
 </details>
 

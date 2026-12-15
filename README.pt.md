@@ -57,8 +57,8 @@ Tem como alvo `net8.0` e `net10.0`. Os pacotes de plataforma recebem o nome do s
 | --- | --- |
 | `NewLife.UI` | Árvore de elementos, layout Measure/Arrange, estilos e temas, controles, roteamento de entrada, compositor |
 | `NewLife.UI.Windows` | Janela do Windows, loop de mensagens, DPI Per-Monitor V2 e apresentação via GDI |
-| `NewLife.UI.Linux` | Detecção do servidor de exibição (X11 e Wayland) e criação de janelas X11 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | Back-ends de plataforma (planejados) |
+| `NewLife.UI.Linux` | Detecção do servidor de exibição (X11 e Wayland), janelas e apresentação X11/Wayland |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | Back-ends de plataforma macOS (Mac Catalyst), Android e iOS |
 | `NewLife.UI.Desktop` | Metapacote: `NewLife.UI` mais o back-end de desktop atual |
 
 ## Recursos
@@ -116,11 +116,11 @@ O pacote principal traz a árvore de elementos com visibilidade e invalidação,
 <summary><b>Back-ends de plataforma</b></summary>
 | Plataforma | Janela | Apresentação | Status |
 | --- | --- | --- | --- |
-| Windows | Loop de mensagens User32, DPI Per-Monitor V2 | GDI DIBSection e BitBlt | Esqueleto concluído |
-| Linux | X11 via `dlopen` sob demanda, XWayland suportado | Ainda não | Criação de janela concluída, Wayland nativo planejado |
-| macOS | Cocoa | CoreText | Planejado |
-| Android | JNI Activity e Surface | Planejado | Marco |
-| iOS | UIKit | Planejado | Marco |
+| Windows | Loop de mensagens User32, DPI Per-Monitor V2 | GDI e Direct2D | Implementado |
+| Linux | X11 via `dlopen` e Wayland nativo | XPutImage e wl_shm | Implementado |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | Implementado; aparência real pendente |
+| Android | JNI Activity e Surface | JNI/Surface | Implementado; verificado em emulador |
+| iOS | UIKit | CoreGraphics | Implementado; toque real pendente |
 
 </details>
 

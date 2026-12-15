@@ -52,8 +52,8 @@ Unterstützt `net8.0` und `net10.0`. Plattformpakete sind nach dem Betriebssyste
 | --- | --- |
 | `NewLife.UI` | Elementbaum, Measure/Arrange-Layout, Stile und Themes, Steuerelemente, Eingabe-Routing, Compositor |
 | `NewLife.UI.Windows` | Windows-Fenster, Nachrichtenschleife, Per-Monitor-V2-DPI und GDI-Darstellung |
-| `NewLife.UI.Linux` | Erkennung des Display-Servers (X11 und Wayland) und Erstellen von X11-Fenstern |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | Plattform-Backends (geplant) |
+| `NewLife.UI.Linux` | Erkennung des Display-Servers (X11 und Wayland), Fenster und Darstellung für X11/Wayland |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | Plattform-Backends macOS (Mac Catalyst), Android und iOS |
 | `NewLife.UI.Desktop` | Metapaket: `NewLife.UI` plus das aktuelle Desktop-Backend |
 
 ## Funktionen
@@ -111,11 +111,11 @@ Das Hauptpaket enthält den Elementbaum mit Sichtbarkeit und Invalidierung, ein 
 <summary><b>Plattform-Backends</b></summary>
 | Plattform | Fenster | Darstellung | Status |
 | --- | --- | --- | --- |
-| Windows | User32-Nachrichtenschleife, Per-Monitor-V2-DPI | GDI DIBSection und BitBlt | Grundgerüst fertig |
-| Linux | X11 über bedarfsweises `dlopen`, XWayland unterstützt | Noch nicht | Fenstererstellung fertig, natives Wayland geplant |
-| macOS | Cocoa | CoreText | Geplant |
-| Android | JNI Activity und Surface | Geplant | Meilenstein |
-| iOS | UIKit | Geplant | Meilenstein |
+| Windows | User32-Nachrichtenschleife, Per-Monitor-V2-DPI | GDI und Direct2D | Implementiert |
+| Linux | X11 über `dlopen` und natives Wayland | XPutImage und wl_shm | Implementiert |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | Implementiert; Geräteansicht ausstehend |
+| Android | JNI Activity und Surface | JNI/Surface | Implementiert; im Emulator geprüft |
+| iOS | UIKit | CoreGraphics | Implementiert; Geräte-Touch ausstehend |
 
 </details>
 

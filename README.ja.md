@@ -52,8 +52,8 @@ File.WriteAllBytes("ui.png", png);
 | --- | --- |
 | `NewLife.UI` | 要素ツリー、Measure/Arrange レイアウト、スタイルとテーマ、コントロール、入力ルーティング、コンポジタ |
 | `NewLife.UI.Windows` | Windows ウィンドウ、メッセージループ、Per-Monitor V2 DPI、GDI による表示 |
-| `NewLife.UI.Linux` | ディスプレイサーバ検出（X11 と Wayland）、X11 ウィンドウ作成 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | プラットフォームバックエンド（予定） |
+| `NewLife.UI.Linux` | ディスプレイサーバ検出（X11 と Wayland）、X11/Wayland ウィンドウと表示 |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | macOS（Mac Catalyst）、Android、iOS のプラットフォームバックエンド |
 | `NewLife.UI.Desktop` | メタパッケージ: `NewLife.UI` と現在のデスクトップバックエンド |
 
 ## 機能
@@ -111,11 +111,11 @@ File.WriteAllBytes("ui.png", png);
 <summary><b>プラットフォームバックエンド</b></summary>
 | プラットフォーム | ウィンドウ | 表示 | 状態 |
 | --- | --- | --- | --- |
-| Windows | User32 メッセージループ、Per-Monitor V2 DPI | GDI DIBSection と BitBlt | 骨組み完成 |
-| Linux | オンデマンド `dlopen` による X11、XWayland 対応 | 未対応 | ウィンドウ作成完了、ネイティブ Wayland は予定 |
-| macOS | Cocoa | CoreText | 予定 |
-| Android | JNI Activity と Surface | 予定 | マイルストーン |
-| iOS | UIKit | 予定 | マイルストーン |
+| Windows | User32 メッセージループ、Per-Monitor V2 DPI | GDI と Direct2D | 実装済み |
+| Linux | オンデマンド `dlopen` による X11、ネイティブ Wayland | XPutImage と wl_shm | 実装済み |
+| macOS | Mac Catalyst（UIKit） | CoreGraphics | 実装済み、実機外観は未確認 |
+| Android | JNI Activity と Surface | JNI/Surface | 実装済み、エミュレーターで確認 |
+| iOS | UIKit | CoreGraphics | 実装済み、実機タッチは未確認 |
 
 </details>
 

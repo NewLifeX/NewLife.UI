@@ -51,6 +51,9 @@ public abstract class UiElement
 
     /// <summary>根元素在失效时被动通知的上下文，由宿主在挂接时设置</summary>
     public IUiContext? Context { get; internal set; }
+
+    /// <summary>无障碍语义（名称、角色与说明），供辅助技术与自动化使用</summary>
+    public Accessibility.UiAccessibilitySemantics Accessibility { get; }
     #endregion
 
     #region 构造
@@ -58,6 +61,7 @@ public abstract class UiElement
     protected UiElement()
     {
         Children = new UiElementCollection(this);
+        Accessibility = new(this);
     }
     #endregion
 

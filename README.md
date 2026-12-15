@@ -54,8 +54,8 @@ Targets `net8.0` and `net10.0`. Platform packages are named after the operating 
 | --- | --- |
 | `NewLife.UI` | Element tree, Measure/Arrange layout, styles and themes, controls, input routing, compositor |
 | `NewLife.UI.Windows` | Windows window, message loop, Per-Monitor V2 DPI and GDI presentation |
-| `NewLife.UI.Linux` | Display-server detection (X11 and Wayland) and X11 window creation |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | Platform back-ends (planned) |
+| `NewLife.UI.Linux` | Display-server detection (X11 and Wayland), with X11 and native Wayland windows |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | macOS (Mac Catalyst), Android and iOS platform back-ends |
 | `NewLife.UI.Desktop` | Meta-package: `NewLife.UI` plus the current desktop back-end |
 
 ## Features
@@ -118,11 +118,11 @@ The main package ships the element tree with visibility and invalidation, a two-
 
 | Platform | Window | Presentation | Status |
 | --- | --- | --- | --- |
-| Windows | User32 message loop, Per-Monitor V2 DPI | GDI DIBSection and BitBlt | Skeleton complete |
-| Linux | X11 through on-demand `dlopen`, XWayland supported | Not yet | Window creation complete, native Wayland planned |
-| macOS | Cocoa | CoreText | Planned |
-| Android | JNI Activity and Surface | Planned | Milestone |
-| iOS | UIKit | Planned | Milestone |
+| Windows | User32 message loop, Per-Monitor V2 DPI | GDI and Direct2D | Implemented |
+| Linux | X11 through on-demand `dlopen` and native Wayland | XPutImage and wl_shm | Implemented |
+| macOS | Mac Catalyst (UIKit) | CoreGraphics | Implemented; device appearance pending review |
+| Android | JNI Activity and Surface | JNI/Surface | Implemented; emulator verified |
+| iOS | UIKit | CoreGraphics | Implemented; device touch pending review |
 
 </details>
 

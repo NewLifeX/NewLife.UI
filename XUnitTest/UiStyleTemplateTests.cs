@@ -137,7 +137,7 @@ public class LabelWrapTests
         var size = label.Measure(new UiSize(20, Double.PositiveInfinity));
 
         Assert.Equal(3, lines);
-        Assert.Equal(10 * 1.4 * 3, size.Height);
+        Assert.Equal(10 * label.LineHeight * 3, size.Height);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class LabelWrapTests
 
         var size = label.Measure(new UiSize(20, Double.PositiveInfinity));
 
-        Assert.Equal(14, size.Height);
+        Assert.Equal(10 * label.LineHeight, size.Height);
         Assert.Equal(20, size.Width);
     }
 

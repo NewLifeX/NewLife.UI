@@ -54,8 +54,8 @@ File.WriteAllBytes("ui.png", png);
 | --- | --- |
 | `NewLife.UI` | 界面树、Measure/Arrange 布局、样式与主题、控件、输入路由、合成器 |
 | `NewLife.UI.Windows` | Windows 窗口、消息循环、Per-Monitor V2 DPI 与 GDI 呈现 |
-| `NewLife.UI.Linux` | 显示服务器探测（X11 与 Wayland）与 X11 建窗 |
-| `NewLife.UI.macOS` / `.Android` / `.iOS` | 平台后端（规划中） |
+| `NewLife.UI.Linux` | 显示服务器探测（X11 与 Wayland），X11 与原生 Wayland 建窗与呈现 |
+| `NewLife.UI.macOS` / `.Android` / `.iOS` | macOS（Mac Catalyst）、Android 与 iOS 平台后端 |
 | `NewLife.UI.Desktop` | 元包：`NewLife.UI` 加当前桌面后端 |
 
 ## 功能特性
@@ -118,11 +118,11 @@ File.WriteAllBytes("ui.png", png);
 
 | 平台 | 窗口 | 呈现 | 状态 |
 | --- | --- | --- | --- |
-| Windows | User32 消息循环、Per-Monitor V2 DPI | GDI DIBSection 与 BitBlt | 骨架完成 |
-| Linux | 按需 `dlopen` X11，支持 XWayland | 尚未实现 | 建窗完成，原生 Wayland 规划中 |
-| macOS | Cocoa | CoreText | 规划中 |
-| Android | JNI Activity 与 Surface | 规划中 | 里程碑 |
-| iOS | UIKit | 规划中 | 里程碑 |
+| Windows | User32 消息循环、Per-Monitor V2 DPI | GDI 与 Direct2D | 已实现 |
+| Linux | 按需 `dlopen` X11 与原生 Wayland | XPutImage 与 wl_shm | 已实现 |
+| macOS | Mac Catalyst（UIKit） | CoreGraphics | 已实现，真机外观待复核 |
+| Android | JNI Activity 与 Surface | JNI/Surface | 已实现，模拟器验证 |
+| iOS | UIKit | CoreGraphics | 已实现，真机触控待复核 |
 
 </details>
 
