@@ -17,7 +17,7 @@
 
 > English | 简体中文 | 繁體中文 | **[Español](README.es.md)** | Deutsch | 日本語 | Français | Português | Русский | 한국어 | العربية
 
-Un framework de interfaz para .NET ligero, totalmente gestionado y compatible con AOT: árbol de elementos, diseño en dos fases, estilos, controles de uso frecuente y enrutamiento de entrada, dibujado por el rasterizador gestionado puro de [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging).
+Un framework de interfaz ligero y totalmente gestionado para .NET: árbol de elementos, diseño en dos fases, estilos, controles frecuentes y enrutamiento de entrada. El paquete principal no contiene código nativo; los paquetes puente de plataforma pueden llamar bibliotecas nativas del sistema, y el rasterizador gestionado de [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) actúa como renderizador de respaldo. Se orienta a HMI industriales, paneles de supervisión, pantallas de registros, informes y herramientas de oficina en Linux doméstico: Linux y Android son obligatorios, Windows es la primera plataforma de producción y macOS/iOS son compromisos a largo plazo. La ejecución predeterminada usa JIT; NativeAOT es un objetivo de optimización.
 
 Origen: https://github.com/NewLifeX/NewLife.UI  
 NuGet: `NewLife.UI`
@@ -129,7 +129,7 @@ NewLife.UI (element tree, layout, styles, controls, events)
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging` nunca referencia tipos de interfaz. Los paquetes de plataforma solo llaman a bibliotecas del sistema operativo: ni paquetes NuGet de terceros ni binarios nativos dentro del paquete.
+`NewLife.Imaging` nunca referencia tipos de interfaz. Los paquetes puente de plataforma pueden llamar bibliotecas nativas del sistema; los paquetes puente externos opcionales pueden referenciar bibliotecas de UI nativas de terceros, mientras que el paquete principal y `NewLife.UI.Desktop` permanecen libres de esas dependencias.
 
 ## Mapa del ecosistema
 

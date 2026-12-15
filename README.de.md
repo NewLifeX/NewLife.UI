@@ -17,7 +17,7 @@
 
 > English | 简体中文 | 繁體中文 | Español | **[Deutsch](README.de.md)** | 日本語 | Français | Português | Русский | 한국어 | العربية
 
-Ein schlankes, vollständig verwaltetes und AOT-freundliches UI-Framework für .NET: Elementbaum, zweiphasiges Layout, Stile, häufig genutzte Steuerelemente und Eingabe-Routing, gezeichnet vom rein verwalteten Rasterizer in [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging).
+Ein schlankes, vollständig verwaltetes UI-Framework für .NET: Elementbaum, zweiphasiges Layout, Stile, häufig genutzte Steuerelemente und Eingabe-Routing. Das Hauptpaket enthält keinen nativen Code; Plattform-Bridge-Pakete können systemeigene Bibliotheken aufrufen, und der verwaltete Rasterizer von [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) dient als Fallback-Renderer. Ziel sind industrielle HMI, Monitoring-Panels, Log-Bildschirme, Berichte und Bürowerkzeuge für heimisches Linux: Linux-Desktop und Android sind erforderlich, Windows ist die erste Produktionsplattform, macOS/iOS langfristige Ziele. Standardmäßig läuft die Anwendung mit JIT; NativeAOT ist ein Optimierungsziel.
 
 Quelle: https://github.com/NewLifeX/NewLife.UI  
 NuGet: `NewLife.UI`
@@ -129,7 +129,7 @@ NewLife.UI (element tree, layout, styles, controls, events)
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging` referenziert nie UI-Typen. Plattformpakete rufen ausschließlich Betriebssystembibliotheken auf: keine NuGet-Pakete von Drittanbietern und keine nativen Binärdateien im Paket.
+`NewLife.Imaging` referenziert nie UI-Typen. Plattform-Bridge-Pakete dürfen native Betriebssystembibliotheken aufrufen; optionale externe Bridge-Pakete dürfen native UI-Bibliotheken von Drittanbietern referenzieren, während das Hauptpaket und `NewLife.UI.Desktop` nicht direkt von ihnen abhängen.
 
 ## Ökosystem-Karte
 

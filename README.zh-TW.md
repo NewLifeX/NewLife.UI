@@ -17,7 +17,7 @@
 
 > English | 简体中文 | **[繁體中文](README.zh-TW.md)** | Español | Deutsch | 日本語 | Français | Português | Русский | 한국어 | العربية
 
-輕量、純受控、適配 NativeAOT 的 .NET 介面框架：介面樹、兩階段版面配置、樣式、高頻控制項與輸入路由，由 [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) 的純受控光柵核心繪製。
+輕量、純受控的 .NET 介面框架：介面樹、兩階段版面配置、樣式、高頻控制項與輸入路由。主套件內部不含原生程式碼；平台橋接套件可呼叫系統原生程式庫，[NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) 純受控光柵作為備援渲染。定位為工控領域的操作類 HMI、監控面板、日誌螢幕、報表，以及信創辦公工具：Linux 桌面與 Android 是必達平台，Windows 是第一個生產平台，macOS/iOS 長期必達；預設使用 JIT，NativeAOT 是優化目標。
 
 原始碼： https://github.com/NewLifeX/NewLife.UI  
 NuGet：
@@ -134,7 +134,7 @@ NewLife.UI (element tree, layout, styles, controls, events)
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging` 不參考任何介面類型。平台套件只呼叫作業系統自帶函式庫：不引入第三方 NuGet 套件，也不隨套件散發原生二進位檔。
+`NewLife.Imaging` 不參考任何介面類型。平台橋接套件可呼叫系統原生程式庫，可選的第三方外部橋接套件可引用第三方原生 UI 程式庫；主套件與 `NewLife.UI.Desktop` 不直接依賴這些程式庫。
 
 ## 生態版圖
 

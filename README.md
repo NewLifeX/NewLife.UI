@@ -17,7 +17,7 @@
 
 > English | **[简体中文](README.zh-CN.md)**
 
-A lightweight, fully managed and AOT-friendly UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing, drawn by the pure managed rasterizer in [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging). Windows and Linux desktops (Ubuntu Desktop, Fedora, etc.; verified mainly on UnionTech UOS, Kylin and deepin) come first; macOS next; Android and iOS are long-term commitments.
+A lightweight, fully managed UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing. The main package contains no native code; bridge packages may call system-native libraries, and [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) is the managed fallback renderer. It targets industrial HMI, monitoring panels, log screens, reports and domestic Linux office tools: Linux desktop and Android are required, Windows is the first production platform, and macOS/iOS are long-term commitments. Default execution uses JIT; NativeAOT is an optimization target. Cross-platform means usable, visually close and behaviourally consistent, not pixel-identical on every OS.
 
 Source: https://github.com/NewLifeX/NewLife.UI  
 NuGet: `NewLife.UI`
@@ -46,7 +46,7 @@ File.WriteAllBytes("ui.png", png);
 
 Targets `net8.0` and `net10.0`. Platform packages are named after the operating system, not the window protocol.
 
-`Samples/UiDemo` is the cross-platform showcase: it opens a real window on Windows and Linux (Mac Catalyst for macOS) and renders the same element tree with the same look everywhere. Pass `--once --png out.png` to render one frame headlessly for CI.
+`Samples/UiDemo` is the cross-platform showcase: it opens a real window on Windows and Linux (Mac Catalyst for macOS). Pass `--once --png out.png` to render one frame headlessly for CI. Native bridge backends may look platform-specific; the same element tree and control contract are shared.
 
 ## Packages
 
@@ -136,7 +136,7 @@ NewLife.UI (element tree, layout, styles, controls, events)
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging` never references UI types. Platform packages only call operating-system libraries: no third-party NuGet packages and no native binaries shipped in the package.
+`NewLife.Imaging` never references UI types. Platform bridge packages may call operating-system libraries; optional external bridge packages may reference third-party native UI libraries, while the main package and `NewLife.UI.Desktop` stay free of those dependencies.
 
 ## Ecosystem Map
 

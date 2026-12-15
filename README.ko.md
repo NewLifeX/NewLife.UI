@@ -17,7 +17,7 @@
 
 > English | 简体中文 | 繁體中文 | Español | Deutsch | 日本語 | Français | Português | Русский | **[한국어](README.ko.md)** | العربية
 
-.NET용 경량·완전 관리형·AOT 친화적 UI 프레임워크입니다. 요소 트리, 2단계 레이아웃, 스타일, 자주 쓰는 컨트롤, 입력 라우팅을 제공하며 [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging)의 순수 관리형 래스터라이저로 그립니다.
+.NET용 경량 완전 관리형 UI 프레임워크입니다. 요소 트리, 2단계 레이아웃, 스타일, 자주 쓰는 컨트롤, 입력 라우팅을 제공합니다. 메인 패키지에는 네이티브 코드가 없으며, 플랫폼 브리지 패키지가 시스템 네이티브 라이브러리를 호출할 수 있습니다. [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging)의 관리형 래스터라이저는 폴백 렌더러입니다. 산업용 HMI, 모니터링 패널, 로그 화면, 보고서 및 국내 Linux 사무 도구를 대상으로 하며 Linux 데스크톱과 Android는 필수, Windows는 첫 번째 생산 플랫폼, macOS/iOS는 장기 지원 대상입니다. 기본 실행은 JIT이며 NativeAOT는 최적화 목표입니다.
 
 소스: https://github.com/NewLifeX/NewLife.UI  
 NuGet:
@@ -134,7 +134,7 @@ NewLife.UI (element tree, layout, styles, controls, events)
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging`은 UI 타입을 참조하지 않습니다. 플랫폼 패키지는 운영체제 라이브러리만 호출하며, 타사 NuGet 패키지도 패키지에 포함되는 네이티브 바이너리도 없습니다.
+`NewLife.Imaging`은 UI 타입을 참조하지 않습니다. 플랫폼 브리지 패키지는 운영체제 네이티브 라이브러리를 호출할 수 있고, 선택적 외부 브리지 패키지는 타사 네이티브 UI 라이브러리를 참조할 수 있지만 메인 패키지와 `NewLife.UI.Desktop`은 해당 의존성이 없습니다.
 
 ## 생태계 지도
 

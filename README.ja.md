@@ -17,7 +17,7 @@
 
 > English | 简体中文 | 繁體中文 | Español | Deutsch | **[日本語](README.ja.md)** | Français | Português | Русский | 한국어 | العربية
 
-.NET 向けの軽量で完全マネージド、AOT に適した UI フレームワークです。要素ツリー、2 段階レイアウト、スタイル、よく使うコントロール、入力ルーティングを備え、[NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) の純マネージドラスタライザで描画します。
+.NET 向けの軽量で完全マネージドな UI フレームワーク。要素ツリー、2 段階レイアウト、スタイル、よく使うコントロール、入力ルーティングを備えます。メイン パッケージにネイティブ コードは含まれず、プラットフォーム ブリッジ パッケージからシステム ネイティブ ライブラリを呼び出せます。[NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) のマネージド ラスタライザはフォールバック レンダラーです。産業用 HMI、監視パネル、ログ画面、レポート、国産 Linux のオフィス ツールを対象とし、Linux デスクトップと Android は必須、Windows は主要な実運用プラットフォーム、macOS/iOS は長期的な対応対象です。既定は JIT で、NativeAOT は最適化目標です。
 
 ソース: https://github.com/NewLifeX/NewLife.UI  
 NuGet: `NewLife.UI`
@@ -129,7 +129,7 @@ NewLife.UI (element tree, layout, styles, controls, events)
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging` は UI 型を一切参照しません。プラットフォームパッケージは OS のライブラリを呼び出すだけです。サードパーティの NuGet パッケージも、パッケージに同梱されるネイティブバイナリもありません。
+`NewLife.Imaging` は UI 型を一切参照しません。プラットフォーム ブリッジ パッケージは OS のネイティブ ライブラリを呼び出せます。オプションの外部ブリッジ パッケージはサードパーティのネイティブ UI ライブラリを参照できますが、メイン パッケージと `NewLife.UI.Desktop` はそれらに依存しません。
 
 ## エコシステムマップ
 

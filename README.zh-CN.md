@@ -17,7 +17,7 @@
 
 > **[English](README.md)** | 简体中文
 
-轻量、纯托管、适配 NativeAOT 的 .NET 界面框架：界面树、两阶段布局、样式、高频控件与输入路由，由 [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) 的纯托管光栅内核绘制。Windows 与 Linux 桌面（Ubuntu Desktop、Fedora 等通用桌面，国内以统信 UOS、银河麒麟、深度 deepin 为重点验证）优先，其次是 macOS，Android 与 iOS 为长期必达项。
+轻量、纯托管的 .NET 界面框架：界面树、两阶段布局、样式、高频控件与输入路由。主包内部不含原生代码；平台桥接包可调用系统原生库，[NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) 纯托管光栅作为兜底渲染。定位为工控领域的操作类 HMI、监控面板、日志屏、报表，以及信创办公工具：Linux 桌面和 Android 是必达平台，Windows 是第一生产平台，macOS/iOS 长期必达；默认使用 JIT，NativeAOT 是优化目标。
 
 源码：https://github.com/NewLifeX/NewLife.UI  
 NuGet：`NewLife.UI`
@@ -136,7 +136,7 @@ NewLife.UI（界面树、布局、样式、控件、事件）
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging` 不引用任何界面类型。平台包只调用操作系统自带库：不引入第三方 NuGet 包，也不随包分发原生二进制。
+`NewLife.Imaging` 不引用任何界面类型。平台桥接包可以调用系统原生库，可选的第三方外部桥接包可以引用第三方原生 UI 库；主包和 `NewLife.UI.Desktop` 不直接依赖这些库。
 
 ## 生态版图
 

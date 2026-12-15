@@ -19,7 +19,7 @@
 
 > English | **[简体中文](https://github.com/NewLifeX/NewLife.UI/blob/master/README.zh-CN.md)**
 
-A lightweight, fully managed and AOT-friendly UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing, drawn by the pure managed rasterizer in [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging). Windows and Linux desktops (Ubuntu Desktop, Fedora, etc.; verified mainly on UnionTech UOS, Kylin and deepin) come first; macOS next; Android and iOS are long-term commitments.
+A lightweight, fully managed UI framework for .NET: element tree, two-phase layout, styles, high-frequency controls and input routing. The main package contains no native code; bridge packages may call system-native libraries, and [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) is the managed fallback renderer. It targets industrial HMI, monitoring panels, log screens, reports and domestic Linux office tools: Linux desktop and Android are required, Windows is the first production platform, and macOS/iOS are long-term commitments. Default execution uses JIT; NativeAOT is an optimization target.
 
 Source: https://github.com/NewLifeX/NewLife.UI  
 NuGet: `NewLife.UI`
@@ -138,7 +138,7 @@ NewLife.UI (element tree, layout, styles, controls, events)
 NewLife.UI.{Windows,Linux,macOS,Android,iOS}
 ```
 
-`NewLife.Imaging` never references UI types. Platform packages only call operating-system libraries: no third-party NuGet packages and no native binaries shipped in the package.
+`NewLife.Imaging` never references UI types. Platform bridge packages may call operating-system libraries; optional external bridge packages may reference third-party native UI libraries, while the main package and `NewLife.UI.Desktop` stay free of those dependencies.
 
 ## Ecosystem Map
 
