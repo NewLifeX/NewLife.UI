@@ -49,7 +49,7 @@
 
   <ItemGroup>
     <!-- 本地源码引用链上的 NewLife.Core 可能超前于 NuGet 正式版；允许回退到最新正式版以保证跨平台可构建 -->
-    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1209-beta0232" />
     <!--
       开发阶段：本地联动 Imaging 源码。
       同级目录存在 C:\X\NewLife.Imaging 时走项目引用，直接吃未发布的渲染内核改动；
@@ -61,7 +61,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="!Exists('$(MSBuildThisFileDirectory)..\..\NewLife.Imaging\NewLife.Imaging\NewLife.Imaging.csproj')">
-    <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1209" />
+    <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1215-beta0135" />
   </ItemGroup>
 
   <ItemGroup>
