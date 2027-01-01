@@ -34,6 +34,7 @@
     <AssemblyTitle>NewLife UI Linux</AssemblyTitle>
     <Description>Linux platform back-end for NewLife.UI: display-server detection, window creation and presentation over X11 and Wayland. 新生命界面框架 Linux 平台后端。</Description>
     <PackageId>NewLife.UI.Linux</PackageId>
+    <PackageReleaseNotes>首次正式发布，提供 Linux 平台后端，自动探测 X11 与 Wayland 显示服务器；支持 X11 建窗、XPutImage 呈现与鼠标、滚轮、键盘事件；支持原生 Wayland 建窗、wl_shm 呈现与输入事件转发；依赖主包 NewLife.UI 1.0.2027.0101；面向 net8.0 与 net10.0。</PackageReleaseNotes>
     <PackageDescription>Linux platform back-end for NewLife.UI: display-server detection, window creation and presentation over X11 and Wayland. 新生命界面框架 Linux 平台后端。</PackageDescription>
     <PackageTags>UI;Linux;X11;Wayland;界面;窗口;信创;新生命团队;NewLife;$(AssemblyName)</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

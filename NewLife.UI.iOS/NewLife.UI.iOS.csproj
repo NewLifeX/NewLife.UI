@@ -38,6 +38,7 @@
     <AssemblyTitle>NewLife UI iOS</AssemblyTitle>
     <Description>iOS platform back-end for NewLife.UI: UIKit window and CoreText integration. 新生命界面框架 iOS 平台后端。</Description>
     <PackageId>NewLife.UI.iOS</PackageId>
+    <PackageReleaseNotes>首次正式发布 iOS 平台后端，提供 UIKit 窗口与 CoreText 集成能力；依赖主包 NewLife.UI 1.0.2027.0101；面向 net8.0 与 net10.0 托管目标；net10.0-ios 平台目标需在 macOS 宿主启用 iOS 工作负载构建。</PackageReleaseNotes>
     <PackageDescription>iOS platform back-end for NewLife.UI: UIKit window and CoreText integration. 新生命界面框架 iOS 平台后端。</PackageDescription>
     <PackageTags>UI;iOS;界面;移动端;新生命团队;NewLife;$(AssemblyName)</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

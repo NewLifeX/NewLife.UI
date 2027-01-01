@@ -39,6 +39,7 @@
     <AssemblyTitle>NewLife UI</AssemblyTitle>
     <Description>Lightweight, fully managed and AOT-friendly UI framework: element tree, layout, styling, controls and input routing on top of the NewLife.Imaging rasterizer. 纯托管轻量界面框架。</Description>
     <PackageId>NewLife.UI</PackageId>
+    <PackageReleaseNotes>首次正式发布，提供纯托管的界面树、两阶段 Measure/Arrange 布局、样式主题与模板能力；提供标签、按钮、输入框、列表、停靠面板与对话框等控件，支持命中测试、事件冒泡、焦点导航与触摸手势；内置主题化合成器，支持圆角投影、裁剪、不透明度与脏区局部重绘，可离屏渲染界面树为 PNG；提供平台能力查询、控件桥接与降级诊断、无障碍语义树、IME、剪贴板与高 DPI 字体支持；内置 HMI、监控面板、日志屏、报表与办公工具五类工控办公场景组件；支持 XAML 声明式界面与界面树、布局诊断；升级依赖至 NewLife.Core 12.2.2027.101 与 NewLife.Imaging 1.1.2027.101 正式版；面向 net8.0 与 net10.0。</PackageReleaseNotes>
     <PackageDescription>Lightweight, fully managed and AOT-friendly UI framework: element tree, layout, styling, controls and input routing on top of the NewLife.Imaging rasterizer. 纯托管轻量界面框架。</PackageDescription>
   </PropertyGroup>
 

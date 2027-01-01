@@ -35,6 +35,7 @@
     <AssemblyTitle>NewLife UI Android</AssemblyTitle>
     <Description>Android platform back-end for NewLife.UI: activity lifecycle, Surface presentation and JNI interop. 新生命界面框架 Android 平台后端。</Description>
     <PackageId>NewLife.UI.Android</PackageId>
+    <PackageReleaseNotes>首次正式发布，提供 Android 平台后端，集成 JNI Activity 生命周期与 Surface 呈现；支持触摸与文本输入接入；依赖主包 NewLife.UI 1.0.2027.0101；面向 net10.0-android。</PackageReleaseNotes>
     <PackageDescription>Android platform back-end for NewLife.UI: activity lifecycle, Surface presentation and JNI interop. 新生命界面框架 Android 平台后端。</PackageDescription>
     <PackageTags>UI;Android;界面;移动端;新生命团队;NewLife;$(AssemblyName)</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

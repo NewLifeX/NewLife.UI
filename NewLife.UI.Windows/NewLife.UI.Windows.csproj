@@ -34,6 +34,7 @@
     <AssemblyTitle>NewLife UI Windows</AssemblyTitle>
     <Description>Windows platform back-end for NewLife.UI: window creation, message loop, input collection and GDI presentation. 新生命界面框架 Windows 平台后端。</Description>
     <PackageId>NewLife.UI.Windows</PackageId>
+    <PackageReleaseNotes>首次正式发布，提供 Windows 平台后端，包含 User32 窗口创建、消息循环与输入采集；支持 Per-Monitor V2 DPI 感知与 GDI 呈现；支持 Direct2D 呈现与局部脏区重绘；依赖主包 NewLife.UI 1.0.2027.0101；面向 net8.0-windows 与 net10.0-windows。</PackageReleaseNotes>
     <PackageDescription>Windows platform back-end for NewLife.UI: window creation, message loop, input collection and GDI presentation. 新生命界面框架 Windows 平台后端。</PackageDescription>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
