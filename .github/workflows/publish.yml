@@ -8,6 +8,11 @@ on:
   push:
     tags: [ v* ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: '版本后缀（格式 yyyy.MMdd，如 2027.0101）；留空按北京时间当天日期'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -44,8 +49,14 @@ jobs:
           $tag = $env:GITHUB_REF_NAME.Substring(1)
           $prefix = (Select-String -Path NewLife.UI/NewLife.UI.csproj -Pattern '<VersionPrefix>([^<]+)</VersionPrefix>' | Select-Object -First 1).Matches[0].Groups[1].Value
           $version = $tag.Substring($prefix.Length + 1)
+          "RELEASE_TAG=$($env:GITHUB_REF_NAME)" | Out-File -FilePath $env:GITHUB_ENV -Append
         } else {
-          $version = (Get-Date).ToUniversalTime().AddHours(8).ToString('yyyy.MMdd')
+          $version = "${{ inputs.version }}"
+          if (-not $version) { $version = (Get-Date).ToUniversalTime().AddHours(8).ToString('yyyy.MMdd') }
+          if ("${{ inputs.version }}") {
+            $prefix = (Select-String -Path NewLife.UI/NewLife.UI.csproj -Pattern '<VersionPrefix>([^<]+)</VersionPrefix>' | Select-Object -First 1).Matches[0].Groups[1].Value
+            "RELEASE_TAG=v$prefix.$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
         }
         "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
         Write-Host "版本后缀 = $version"
@@ -105,10 +116,14 @@ jobs:
       run: |
         $ErrorActionPreference = 'Stop'
         $expected = @('NewLife.UI', 'NewLife.UI.Windows', 'NewLife.UI.Linux', 'NewLife.UI.Desktop', 'NewLife.UI.macOS', 'NewLife.UI.Android', 'NewLife.UI.iOS')
+        $prefix = (Select-String -Path NewLife.UI/NewLife.UI.csproj -Pattern '<VersionPrefix>([^<]+)</VersionPrefix>' | Select-Object -First 1).Matches[0].Groups[1].Value
+        # NuGet 会把数值段的前导零规范化：1.0.2027.0101 → 1.0.2027.101
+        $normalizedVersion = ([version]"$prefix.$($env:VERSION)").ToString()
+        Write-Host "期望包版本 = $normalizedVersion"
         $files = @(Get-ChildItem out -Filter '*.nupkg' -File)
         $missing = @()
         foreach ($id in $expected) {
-          $file = $files | Where-Object { $_.Name.StartsWith("$id.1.0.{0}" -f $env:VERSION, [StringComparison]::Ordinal) -or $_.Name.StartsWith("$id.1.0.$($env:VERSION)-", [StringComparison]::Ordinal) } | Select-Object -First 1
+          $file = $files | Where-Object { $_.Name -eq "$id.$normalizedVersion.nupkg" -or $_.Name -like "$id.$normalizedVersion-*.nupkg" } | Select-Object -First 1
           if (-not $file) { $missing += $id }
         }
         Write-Host "打包产物：$($files.Name -join ', ')"
@@ -171,7 +186,6 @@ jobs:
         GITHUB_TOKEN: ${{ github.token }}
     - name: NuGet login (OIDC)
       id: nuget-login
-      continue-on-error: true
       uses: NuGet/login@v1
       with:
         # nuget.org 策略创建者的登录名（不是组织名）；默认用本仓库发布账号。
@@ -181,8 +195,7 @@ jobs:
       shell: pwsh
       run: |
         $apiKey = $env:NUGET_OIDC_API_KEY
-        if (-not $apiKey) { $apiKey = $env:NUGET_API_KEY }
-        if (-not $apiKey) { throw 'NuGet.org 发布凭据缺失：使用 NuGet Trusted Publishing 或配置 NUGET_API_KEY Secret' }
+        if (-not $apiKey) { throw 'NuGet.org 发布凭据缺失：NuGet Trusted Publishing OIDC 登录未返回 API Key' }
         $files = @(Get-ChildItem -LiteralPath out -Filter '*.nupkg' -File)
         foreach ($file in $files) {
           dotnet nuget push $file.FullName --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key $apiKey
@@ -190,17 +203,20 @@ jobs:
         }
       env:
         NUGET_OIDC_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-        NUGET_API_KEY: ${{ secrets.nugetKey }}
     - name: Create GitHub Release
       id: release
-      if: startsWith(github.ref, 'refs/tags/')
+      if: startsWith(github.ref, 'refs/tags/') || inputs.version != ''
       continue-on-error: true
       shell: pwsh
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        $tag = $env:GITHUB_REF_NAME
+        $tag = $env:RELEASE_TAG
         $repo = $env:GITHUB_REPOSITORY
+        if (-not $tag) {
+          Write-Host "未指定版本，跳过 Release"
+          exit 0
+        }
         $existing = gh release view $tag --repo $repo 2>$null
         if ($LASTEXITCODE -eq 0) {
           Write-Host "Release $tag 已存在，跳过"
@@ -242,5 +258,5 @@ jobs:
         | NuGet.org | ${{ steps.nuget.outcome }} |
         | GitHub Release | ${{ steps.release.outcome }} |
 
-        > GitHub Release 仅 tag 推送时创建；手工触发只发包。
+        > GitHub Release 仅 tag 推送或指定版本的手工触发时创建。
         "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
